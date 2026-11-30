@@ -54,6 +54,10 @@ bash manual/build-manual.sh
 - **comment-zouryou**（tanbatu、https://github.com/tanbatu/comment-zouryou）— コメント増量のページング実装（`Danmaku.java`）の基にしています。MIT License、Copyright (c) 2022 tanbatu。ライセンスは `LICENSE-comment-zouryou.txt` を見てください
 - **Mozilla CA bundle** — `app/src/main/assets/ca-roots.pem`（MPL 2.0）
 
+## お借りしたプロジェクト
+
+https://github.com/tanbatu/comment-zouryou
+
 ## 作者
 
 NtXp
