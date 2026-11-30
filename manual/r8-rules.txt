@@ -1,0 +1,27 @@
+# NicoICS v0.2 R8 rules: shrink BouncyCastle down to the TLS-client path.
+-keep class com.xp.nicoics.** { *; }
+# Shrink unused BC classes away, but never rename BC classes: parts of BC
+# resolve implementations by class name, and stable names keep the dex auditable.
+-keepnames class org.bouncycastle.** { *; }
+-dontwarn java.awt.**
+-dontwarn javax.smartcardio.**
+-dontwarn sun.**
+-dontwarn org.bouncycastle.jce.provider.**
+-dontwarn org.bouncycastle.openssl.**
+-dontwarn org.bouncycastle.pkcs.**
+-dontwarn org.bouncycastle.cms.**
+-dontwarn org.bouncycastle.tsp.**
+-dontwarn org.bouncycastle.cert.**
+-dontwarn org.bouncycastle.pkix.**
+-dontwarn org.bouncycastle.eac.**
+-dontwarn org.bouncycastle.dvcs.**
+-dontwarn org.bouncycastle.mime.**
+-dontwarn org.bouncycastle.pqc.**
+-dontwarn org.bouncycastle.oer.**
+-dontwarn org.bouncycastle.util.test.**
+-dontwarn org.bouncycastle.x509.**
+-dontwarn org.bouncycastle.jcajce.**
+-dontwarn org.bouncycastle.jsse.**
+-dontwarn org.bouncycastle.mail.**
+-dontwarn org.bouncycastle.operator.**
+-dontwarn org.bouncycastle.asn1.pkcs.**

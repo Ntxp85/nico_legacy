@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="10dp">
+        <ImageView android:id="@+id/thumb" android:layout_width="match_parent" android:layout_height="200dp"
+            android:scaleType="fitCenter" android:background="#222222" />
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="17sp" android:paddingTop="8dp" />
+        <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="#555555" android:paddingTop="4dp" />
+        <TextView android:id="@+id/desc" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="13sp" android:paddingTop="8dp" />
+        <Button android:id="@+id/watch" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="▶ アプリで再生" android:layout_marginTop="12dp" />
+    </LinearLayout>
+</ScrollView>
