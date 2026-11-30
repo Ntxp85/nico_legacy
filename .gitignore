@@ -1,0 +1,9 @@
+/*.apk
+/*.apk.idsig
+/manual/work/
+/test/classes/
+/test/classes2/
+/test/muxclasses/
+/test/muxclasses2/
+/test/pipetest.jar
+/test/rootjar/
