@@ -45,7 +45,7 @@ public class GuestHttps {
         public byte[] body = new byte[0];
         public Map<String, List<String>> headers = new LinkedHashMap<String, List<String>>();
         public String text() throws IOException {
-            return new String(body, "UTF-8");
+            return Chars.decode(body, "UTF-8");
         }
         public String header(String name) {
             List<String> v = headers.get(name.toLowerCase(Locale.US));
@@ -75,7 +75,7 @@ public class GuestHttps {
             String suffix = p.substring(1); // ".example.jp"
             if (!h.endsWith(suffix)) return false;
             String prefix = h.substring(0, h.length() - suffix.length());
-            return prefix.length() > 0 && prefix.indexOf('.') < 0;
+            return !prefix.isEmpty() && prefix.indexOf('.') < 0;
         }
         return false;
     }
@@ -88,7 +88,7 @@ public class GuestHttps {
     }
 
     public static synchronized void setCookie(String name, String value) {
-        if (value == null || value.length() == 0) COOKIES.remove(name);
+        if (value == null || value.isEmpty()) COOKIES.remove(name);
         else COOKIES.put(name, value);
     }
 
@@ -127,7 +127,7 @@ public class GuestHttps {
             if (eq > 0) {
                 String name = first.substring(0, eq).trim();
                 String value = first.substring(eq + 1).trim();
-                if (value.length() == 0 || "deleted".equals(value)) COOKIES.remove(name);
+                if (value.isEmpty() || "deleted".equals(value)) COOKIES.remove(name);
                 else COOKIES.put(name, value);
             }
         }
@@ -167,19 +167,19 @@ public class GuestHttps {
     }
 
     public static String getString(String url) throws IOException {
-        return new String(getBytes(url), "UTF-8");
+        return Chars.decode(getBytes(url), "UTF-8");
     }
 
     public static Response request(String method, String url, Map<String, String> headers, byte[] body) throws IOException {
         try {
             Response r = attempt(method, url, headers, body, false);
-            lastAttemptInfo = "[TLS1.3/1.2]";
+            lastAttemptInfo = Res.get(R.string.tls_profile_default);
             return r;
         } catch (IOException first) {
             // Retry once with a TLS 1.2-only ClientHello on a fresh socket.
             try {
                 Response r = attempt(method, url, headers, body, true);
-                lastAttemptInfo = "[TLS1.2のみ(再試行)]";
+                lastAttemptInfo = Res.get(R.string.tls_profile_fallback);
                 return r;
             } catch (IOException second) {
                 throw new IOException(first.getMessage() + " [: " + second.getMessage() + "]");
@@ -225,7 +225,7 @@ public class GuestHttps {
         }
         String host = uri.getHost();
         int port = uri.getPort() > 0 ? uri.getPort() : 443;
-        String path = uri.getRawPath() == null || uri.getRawPath().length() == 0 ? "/" : uri.getRawPath();
+        String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
 
         Socket socket = new Socket();
@@ -271,12 +271,12 @@ public class GuestHttps {
 
     /** Test hook (PipeTest): run one GET over an already-connected pipe. */
     public static Response exchange(InputStream rawIn, OutputStream rawOut, String host, String path,
-                             String ua) throws IOException {
+                                    String ua) throws IOException {
         return exchange(rawIn, rawOut, host, path, ua, false);
     }
 
     public static Response exchange(InputStream rawIn, OutputStream rawOut, String host, String path,
-                             String ua, boolean tls12Only) throws IOException {
+                                    String ua, boolean tls12Only) throws IOException {
         TlsClientProtocol protocol = new TlsClientProtocol(rawIn, rawOut);
         protocol.connect(new NicoTlsClient(host, tls12Only));
         OutputStream out = protocol.getOutputStream();
@@ -297,13 +297,13 @@ public class GuestHttps {
         r.status = Integer.parseInt(parts[1]);
 
         String line;
-        while ((line = readLine(in)) != null && line.length() > 0) {
+        while ((line = readLine(in)) != null && !line.isEmpty()) {
             int colon = line.indexOf(':');
             if (colon > 0) {
                 String name = line.substring(0, colon).trim().toLowerCase(Locale.US);
                 String value = line.substring(colon + 1).trim();
                 List<String> list = r.headers.get(name);
-                if (list == null) { list = new ArrayList<String>(); r.headers.put(name, list); }
+                if (list == null) { list = new ArrayList<>(); r.headers.put(name, list); }
                 list.add(value);
             }
         }
@@ -323,7 +323,7 @@ public class GuestHttps {
                 catch (NumberFormatException e) { break; }
                 if (size == 0) {
                     String t;
-                    while ((t = readLine(in)) != null && t.length() > 0) { /* trailer */ }
+                    while ((t = readLine(in)) != null && !t.isEmpty()) { /* trailer */ }
                     break;
                 }
                 copyExactly(in, buf, size);
@@ -371,7 +371,7 @@ public class GuestHttps {
             if (c != '\r') buf.write(c);
         }
         if (!any && buf.size() == 0) return null;
-        return new String(buf.toByteArray(), "ISO-8859-1");
+        return Chars.decode(buf.toByteArray(), "ISO-8859-1");
     }
 
     // ---- TLS client ----
@@ -393,9 +393,7 @@ public class GuestHttps {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public Vector getSNIServerNames() {
             Vector names = new Vector();
-            try {
-                names.addElement(new ServerName((short) 0, host.getBytes("ASCII")));
-            } catch (IOException ignored) {}
+            names.addElement(new ServerName((short) 0, Chars.encode(host, "US-ASCII")));
             return names;
         }
 

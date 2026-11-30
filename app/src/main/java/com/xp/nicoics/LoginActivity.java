@@ -8,10 +8,10 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.json.JSONObject;
-
 import java.util.HashMap;
 import java.util.Map;
+
+import org.json.JSONObject;
 
 /**
  * Login by importing a browser session.
@@ -35,11 +35,11 @@ public class LoginActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
         Net.init(this);
-        sessionInput = (EditText) findViewById(R.id.session_input);
-        status = (TextView) findViewById(R.id.login_status);
-        loginButton = (Button) findViewById(R.id.login_button);
+        sessionInput = findViewById(R.id.session_input);
+        status = findViewById(R.id.login_status);
+        loginButton = findViewById(R.id.login_button);
         if (GuestHttps.hasCookie("user_session")) {
-            status.setText("ログイン中です（貼り直すとセッションを差し替えます）");
+            status.setText(R.string.login_status_already);
         }
         loginButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { doImport(); }
@@ -51,11 +51,11 @@ public class LoginActivity extends Activity {
         final String session = extractCookieValue(text, "user_session");
         final String secure = extractCookieValue(text, "user_session_secure");
         if (session == null || session.length() < 10) {
-            status.setText("user_session の値が見つかりませんでした");
+            status.setText(R.string.login_session_missing);
             return;
         }
         loginButton.setEnabled(false);
-        status.setText("セッションを確認中…");
+        status.setText(R.string.login_verifying);
         new Thread(new Runnable() {
             @Override public void run() {
                 GuestHttps.setCookie("user_session", session);
@@ -75,16 +75,18 @@ public class LoginActivity extends Activity {
                         JSONObject data = root.optJSONObject("data");
                         String nick = (data != null) ? data.optString("nickname", "") : "";
                         Net.saveCookies(LoginActivity.this);
-                        uiDone(true, "ログイン成功" + (nick.length() > 0 ? ": " + nick : ""));
+                        uiDone(true, (!nick.isEmpty())
+                                ? getString(R.string.login_success, nick)
+                                : getString(R.string.login_success_nickname_unknown));
                     } else {
                         GuestHttps.removeCookie("user_session");
                         GuestHttps.removeCookie("user_session_secure");
-                        uiDone(false, "セッションが無効でした (HTTP " + r.status + "): " + summarize(r.text()));
+                        uiDone(false, getString(R.string.login_invalid, r.status, summarize(r.text())));
                     }
                 } catch (final Exception e) {
                     GuestHttps.removeCookie("user_session");
                     GuestHttps.removeCookie("user_session_secure");
-                    uiDone(false, "エラー: " + e.getMessage());
+                    uiDone(false, getString(R.string.login_error, String.valueOf(e.getMessage())));
                 }
             }
         }).start();
@@ -112,7 +114,7 @@ public class LoginActivity extends Activity {
         }
         if ("user_session".equals(name) && text.indexOf('=') < 0 && text.indexOf(';') < 0) {
             String v = text.replace("\"", "").trim();
-            return (v.length() > 0) ? v : null;
+            return (!v.isEmpty()) ? v : null;
         }
         return null;
     }
@@ -133,7 +135,7 @@ public class LoginActivity extends Activity {
                 loginButton.setEnabled(true);
                 status.setText(message);
                 if (ok) {
-                    Toast.makeText(LoginActivity.this, "ログインしました", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(LoginActivity.this, R.string.toast_logged_in, Toast.LENGTH_SHORT).show();
                     finish();
                 }
             }

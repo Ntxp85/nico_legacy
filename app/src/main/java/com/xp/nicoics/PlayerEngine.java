@@ -63,7 +63,7 @@ public class PlayerEngine {
             int n = in.read(b);
             in.close();
             if (n <= 0) return false;
-            return CACHE_VERSION.equals(new String(b, 0, n, "UTF-8"));
+            return CACHE_VERSION.equals(Chars.decode(b, 0, n, "UTF-8"));
         } catch (Exception e) {
             return false;
         }
@@ -92,9 +92,11 @@ public class PlayerEngine {
             if (doneFile.exists()) doneFile.delete();
             if (tsFile.exists()) tsFile.delete();
 
-            listener.onStatus("視聴情報を取得中… " + GuestHttps.lastAttemptInfo);
+            listener.onStatus(Res.get(R.string.engine_status_fetching_info,
+                    GuestHttps.lastAttemptInfo));
             WatchApi.PlayInfo info = WatchApi.resolve(videoId, lowMode);
-            listener.onStatus("「" + info.title + "」 " + info.videoId + " / " + info.audioId);
+            listener.onStatus(Res.get(R.string.engine_status_playing,
+                    info.title, info.videoId, info.audioId));
 
             byte[] vKey = fetchKey(info.video);
             byte[] aKey = (info.audio != null) ? fetchKey(info.audio) : null;
@@ -103,26 +105,26 @@ public class PlayerEngine {
             TsMuxer.TrackInfo vInfo = TsMuxer.parseInit(vInit, true);
             TsMuxer.TrackInfo aInfo = (aInit != null) ? TsMuxer.parseInit(aInit, false) : null;
             if (vInfo.width > 0) {
-                listener.onStatus("映像 " + vInfo.width + "x" + vInfo.height
-                        + " (profile " + vInfo.profile + ") / 音声 "
-                        + ((aInfo != null) ? (aInfo.sampleRate + "Hz") : "なし"));
+                listener.onStatus(Res.get(R.string.engine_status_tracks,
+                        vInfo.width, vInfo.height,
+                        vInfo.profile, audioDescription(aInfo)));
             }
 
             int vCount = info.video.segments.size();
             int aCount = (info.audio != null) ? info.audio.segments.size() : 0;
             int total = Math.max(vCount, aCount);
-            streamSummary = info.videoId + " / " + info.audioId
-                    + " / 映像 " + vInfo.width + "x" + vInfo.height + " (profile " + vInfo.profile + ")"
-                    + " / 音声 " + ((aInfo != null) ? (aInfo.sampleRate + "Hz") : "なし")
-                    + " / " + total + "セグメント";
+            streamSummary = Res.get(R.string.engine_stream_summary,
+                    info.videoId, info.audioId,
+                    vInfo.width, vInfo.height,
+                    vInfo.profile, audioDescription(aInfo), total);
 
             FileOutputStream fos = new FileOutputStream(tsFile);
             try {
                 TsMuxer muxer = new TsMuxer(fos, vInfo, aInfo);
                 boolean readySent = false;
                 for (int i = 0; i < total; i++) {
-                    if (cancelled) throw new IOException("キャンセルされました");
-                    listener.onStatus("ダウンロード・変換中 " + (i + 1) + "/" + total + " セグメント");
+                    if (cancelled) throw new IOException(Res.get(R.string.error_cancelled));
+                    listener.onStatus(Res.get(R.string.engine_status_progress, i + 1, total));
                     byte[] vSeg = null, aSeg = null;
                     TsMuxer.SegmentSamples vSamples = null, aSamples = null;
                     if (i < vCount) {
@@ -139,7 +141,7 @@ public class PlayerEngine {
             } finally {
                 fos.close();
             }
-            if (cancelled) throw new IOException("キャンセルされました");
+            if (cancelled) throw new IOException(Res.get(R.string.error_cancelled));
             // mark complete, stamped with the cache version
             FileOutputStream m = new FileOutputStream(doneFile);
             m.write(CACHE_VERSION.getBytes("UTF-8"));
@@ -148,14 +150,22 @@ public class PlayerEngine {
             listener.onDone(tsFile);
         } catch (Exception e) {
             failed = true;
-            if (!cancelled) listener.onError(String.valueOf(e.getMessage()));
+            if (!cancelled) listener.onError(e.getMessage());
         }
+    }
+
+    private static String audioDescription(TsMuxer.TrackInfo aInfo) {
+        return (aInfo != null)
+                ? Res.get(R.string.engine_audio_rate, aInfo.sampleRate)
+                : Res.get(R.string.engine_audio_none);
     }
 
     private byte[] fetchKey(WatchApi.Track track) throws IOException {
         if (track.keyUrl == null) return null;
         byte[] key = GuestHttps.getBytes(track.keyUrl);
-        if (key.length != 16) throw new IOException("鍵の長さが不正です: " + key.length);
+        if (key.length != 16) {
+            throw new IOException(Res.get(R.string.error_key_length, key.length));
+        }
         return key;
     }
 
@@ -181,7 +191,7 @@ public class PlayerEngine {
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(useIv));
             return c.doFinal(data);
         } catch (Exception e) {
-            throw new IOException("セグメント復号に失敗: " + e.getMessage());
+            throw new IOException(Res.get(R.string.error_decrypt_failed, e.getMessage()));
         }
     }
 }

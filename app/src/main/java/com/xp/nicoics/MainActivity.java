@@ -17,8 +17,10 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
+
 import java.util.ArrayList;
 import java.util.HashMap;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -27,25 +29,24 @@ public class MainActivity extends Activity {
     private EditText queryEdit;
     private Spinner sortSpinner;
     private CheckBox tagModeBox;
-    private static final String[] SORT_LABELS = {"関連順", "新着順", "再生数順", "コメント数順", "マイリスト数順"};
     private static final String[] SORT_KEYS = {"-_score", "-startTime", "-viewCounter", "-commentCounter", "-mylistCounter"};
     private ArrayList<JSONObject> items = new ArrayList<JSONObject>();
     private VideoAdapter adapter;
-    private HashMap<String, Bitmap> thumbCache = new HashMap<String, Bitmap>();
+    private HashMap<String, Bitmap> thumbCache = new HashMap<>();
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         setContentView(R.layout.main);
         Net.init(this);
-        status = (TextView) findViewById(R.id.status);
-        queryEdit = (EditText) findViewById(R.id.query);
-        sortSpinner = (Spinner) findViewById(R.id.sort_spinner);
-        tagModeBox = (CheckBox) findViewById(R.id.tag_mode);
-        ArrayAdapter<String> sortAdapter = new ArrayAdapter<String>(this,
-                android.R.layout.simple_spinner_item, SORT_LABELS);
+        status = findViewById(R.id.status);
+        queryEdit = findViewById(R.id.query);
+        sortSpinner = findViewById(R.id.sort_spinner);
+        tagModeBox = findViewById(R.id.tag_mode);
+        ArrayAdapter<String> sortAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, Res.array(R.array.sort_labels));
         sortAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         sortSpinner.setAdapter(sortAdapter);
-        ListView list = (ListView) findViewById(R.id.list);
+        ListView list = findViewById(R.id.list);
         adapter = new VideoAdapter(this);
         list.setAdapter(adapter);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -58,22 +59,22 @@ public class MainActivity extends Activity {
                 startActivity(i);
             }
         });
-        ((Button) findViewById(R.id.search)).setOnClickListener(new View.OnClickListener() {
+        (findViewById(R.id.search)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 int pos = sortSpinner.getSelectedItemPosition();
                 String sort = (pos >= 0 && pos < SORT_KEYS.length) ? SORT_KEYS[pos] : "";
                 runSearch(queryEdit.getText().toString().trim(), sort, tagModeBox.isChecked());
             }
         });
-        ((Button) findViewById(R.id.ranking)).setOnClickListener(new View.OnClickListener() {
+        (findViewById(R.id.ranking)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runRanking(); }
         });
-        ((Button) findViewById(R.id.id_open)).setOnClickListener(new View.OnClickListener() {
+        (findViewById(R.id.id_open)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 String raw = ((EditText) findViewById(R.id.id_input)).getText().toString();
                 String vid = extractVideoId(raw);
                 if (vid == null) {
-                    setStatus("動画IDが見つかりません (例: sm12345678)");
+                    setStatus(getString(R.string.status_video_id_not_found));
                     return;
                 }
                 Intent i = new Intent(MainActivity.this, DetailActivity.class);
@@ -82,12 +83,12 @@ public class MainActivity extends Activity {
                 startActivity(i);
             }
         });
-        ((Button) findViewById(R.id.login)).setOnClickListener(new View.OnClickListener() {
+        (findViewById(R.id.login)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (GuestHttps.hasCookie("user_session")) {
                     Net.clearLogin(MainActivity.this);
                     refreshLoginLabel();
-                    setStatus("ログアウトしました");
+                    setStatus(getString(R.string.status_logged_out));
                 } else {
                     startActivity(new Intent(MainActivity.this, LoginActivity.class));
                 }
@@ -102,12 +103,14 @@ public class MainActivity extends Activity {
     }
 
     private void refreshLoginLabel() {
-        Button b = (Button) findViewById(R.id.login);
+        Button b = findViewById(R.id.login);
         if (b == null) return;
         boolean in = GuestHttps.hasCookie("user_session");
-        b.setText(in ? "ログアウト" : "ログイン");
-        TextView ls = (TextView) findViewById(R.id.login_status);
-        if (ls != null) ls.setText(in ? "ログイン中 (限定動画も再生可)" : "ゲストモード (通常動画は再生可)");
+        b.setText(in ? R.string.action_logout : R.string.action_login);
+        TextView ls = findViewById(R.id.login_status);
+        if (ls != null) {
+            ls.setText(in ? R.string.login_status_member : R.string.login_status_guest_detail);
+        }
     }
 
     private void setStatus(String s) { status.setText(s); }
@@ -140,13 +143,13 @@ public class MainActivity extends Activity {
     }
 
     private void runSearch(String q, String sort, boolean tagMode) {
-        if (q.length() == 0) { setStatus("検索ワードを入れてください"); return; }
-        setStatus("検索中... (単体・内蔵TLSで接続)");
+        if (q.length() == 0) { setStatus(getString(R.string.status_query_required)); return; }
+        setStatus(getString(R.string.status_searching));
         new FetchTask(false).execute(q, sort, tagMode ? "1" : "0");
     }
 
     private void runRanking() {
-        setStatus("ランキング取得中... (直近7日・再生数順)");
+        setStatus(getString(R.string.status_fetching_ranking));
         new FetchTask(true).execute("", "-viewCounter");
     }
 
@@ -162,7 +165,7 @@ public class MainActivity extends Activity {
         }
         protected void onPostExecute(String result) {
             if (result == null) {
-                setStatus("取得失敗: " + error);
+                setStatus(getString(R.string.status_fetch_failed, error));
                 return;
             }
             try {
@@ -172,8 +175,8 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < data.length(); i++) items.add(data.getJSONObject(i));
                 adapter.notifyDataSetChanged();
                 int total = root.optJSONObject("meta") != null ? root.getJSONObject("meta").optInt("totalCount", items.size()) : items.size();
-                setStatus(items.size() + "件表示 (全" + total + "件) [" + GuestHttps.lastAttemptInfo + "]");
-            } catch (Exception e) { setStatus("解析失敗: " + e); }
+                setStatus(getString(R.string.status_results, items.size(), total, GuestHttps.lastAttemptInfo));
+            } catch (Exception e) { setStatus(getString(R.string.status_parse_failed, String.valueOf(e))); }
         }
     }
 
@@ -184,11 +187,13 @@ public class MainActivity extends Activity {
             if (v == null) v = getLayoutInflater().inflate(R.layout.row, parent, false);
             JSONObject o = items.get(pos);
             ((TextView) v.findViewById(R.id.title)).setText(o.optString("title"));
-            String meta = o.optString("contentId")
-                    + "  再生:" + Net.fmtCount(o.optLong("viewCounter"))
-                    + "  コメ:" + Net.fmtCount(o.optLong("commentCounter"))
-                    + "  " + Net.fmtLength(o.optInt("lengthSeconds"))
-                    + "  " + o.optString("startTime").replace('T', ' ').substring(0, Math.min(16, o.optString("startTime").length()));
+            String startTime = o.optString("startTime");
+            String meta = getString(R.string.row_meta,
+                    o.optString("contentId"),
+                    Net.fmtCount(o.optLong("viewCounter")),
+                    Net.fmtCount(o.optLong("commentCounter")),
+                    Net.fmtLength(o.optInt("lengthSeconds")),
+                    startTime.replace('T', ' ').substring(0, Math.min(16, startTime.length())));
             ((TextView) v.findViewById(R.id.meta)).setText(meta);
             ImageView iv = (ImageView) v.findViewById(R.id.thumb);
             String thumb = o.optString("thumbnailUrl");

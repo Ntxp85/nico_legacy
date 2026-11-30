@@ -1,10 +1,12 @@
 package com.xp.nicoics;
 
 import android.content.Context;
+
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.cert.CertPath;
 import java.security.cert.CertPathValidator;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.PKIXParameters;
 import java.security.cert.TrustAnchor;
@@ -14,8 +16,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
+
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
@@ -48,12 +50,12 @@ public class AndroidTrust implements GuestHttps.TrustCheck {
 
     private Set<TrustAnchor> bundled() throws Exception {
         if (bundledAnchors == null) {
-            bundledAnchors = new HashSet<TrustAnchor>();
+            bundledAnchors = new HashSet<>();
             InputStream in = context.getAssets().open("ca-roots.pem");
             try {
                 CertificateFactory cf = CertificateFactory.getInstance("X.509");
-                Collection<? extends java.security.cert.Certificate> certs = cf.generateCertificates(in);
-                for (java.security.cert.Certificate c : certs) {
+                Collection<? extends Certificate> certs = cf.generateCertificates(in);
+                for (Certificate c : certs) {
                     bundledAnchors.add(new TrustAnchor((X509Certificate) c, null));
                 }
             } finally {
@@ -77,7 +79,7 @@ public class AndroidTrust implements GuestHttps.TrustCheck {
         if (!chainOk) {
             // Fallback: validate against the bundled modern roots.
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
-            List<X509Certificate> list = new ArrayList<X509Certificate>(Arrays.asList(chain));
+            List<X509Certificate> list = new ArrayList<>(Arrays.asList(chain));
             CertPath path = cf.generateCertPath(list);
             PKIXParameters params = new PKIXParameters(bundled());
             params.setRevocationEnabled(false);

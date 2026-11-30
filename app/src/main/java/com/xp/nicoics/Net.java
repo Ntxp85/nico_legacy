@@ -4,11 +4,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import java.net.URLEncoder;
+import android.util.Xml;
+
+import java.io.StringReader;
+
 import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
-import android.util.Xml;
-import java.io.StringReader;
 
 /**
  * Standalone networking for v0.2: all traffic goes through GuestHttps
@@ -21,6 +22,7 @@ public class Net {
 
     /** Initialize trust verification + restore persisted cookies. Call from every activity. */
     public static void init(Context ctx) {
+        Res.init(ctx);
         if (GuestHttps.trustCheck == null) GuestHttps.trustCheck = new AndroidTrust(ctx);
         initCookies(ctx);
     }
@@ -62,17 +64,17 @@ public class Net {
      * - tag mode uses tagsExact for exact tag matches
      * - sort "" means the API's default relevance order; otherwise a _sort key
      */
-    public static String searchUrl(String q, String sort, boolean tagMode) throws Exception {
+    public static String searchUrl(String q, String sort, boolean tagMode) {
         String targets = tagMode ? "tagsExact" : "title,description,tags";
-        StringBuilder u = new StringBuilder("https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search?q=")
-                .append(URLEncoder.encode(q, "UTF-8"))
+        StringBuilder u = new StringBuilder("https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search" + "?q=")
+                .append(Chars.encodeUrl(q))
                 .append("&targets=").append(targets)
                 .append("&fields=contentId,title,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds");
         // The snapshot API requires _sort (400 QUERY_PARSE_ERROR when missing/empty).
         // Relevance is "-_score"; never omit it.
         if (sort == null || sort.length() == 0) sort = "-startTime";
-        u.append("&_sort=").append(URLEncoder.encode(sort, "UTF-8"));
-        u.append("&_offset=0&_limit=50&_context=nicoics");
+        u.append("&_sort=").append(Chars.encodeUrl(sort));
+        u.append("&_offset=0" + "&_limit=50" + "&_context=nicoics");
         return u.toString();
     }
 
@@ -82,9 +84,15 @@ public class Net {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'+09:00'");
         f.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Tokyo"));
         String gte = f.format(cal.getTime());
-        return "https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search?q=&targets=title"
-                + "&fields=contentId,title,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds&_sort=-viewCounter"
-                + "&_offset=0&_limit=30&_context=nicoics&filters[startTime][gte]=" + URLEncoder.encode(gte, "UTF-8");
+        return "https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search" +
+                "?q=" +
+                "&targets=title" +
+                "&fields=contentId,title,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds" +
+                "&_sort=-viewCounter" +
+                "&_offset=0" +
+                "&_limit=30" +
+                "&_context=nicoics" +
+                "&filters[startTime][gte]=" + Chars.encodeUrl(gte);
     }
 
     /** Guest API: getthumbinfo (no login). XML parsed into a flat JSON object. */
@@ -129,11 +137,14 @@ public class Net {
     }
 
     public static String fmtCount(long v) {
-        if (v >= 10000) return (v / 10000) + "." + ((v % 10000) / 1000) + "万";
+        if (v >= 10000) {
+            return Res.get(R.string.count_ten_thousand,
+                    (v / 10000) + "." + ((v % 10000) / 1000));
+        }
         return String.valueOf(v);
     }
 
     public static String fmtLength(int sec) {
-        return (sec / 60) + ":" + String.format("%02d", sec % 60);
+        return Res.get(R.string.video_length, sec / 60, sec % 60);
     }
 }

@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
+
 import org.json.JSONObject;
 
 public class DetailActivity extends Activity {
@@ -20,7 +21,7 @@ public class DetailActivity extends Activity {
         id = getIntent().getStringExtra("id");
         thumb = getIntent().getStringExtra("thumb");
         ((TextView) findViewById(R.id.title)).setText(getIntent().getStringExtra("title"));
-        ((TextView) findViewById(R.id.meta)).setText(id + "  取得中...");
+        ((TextView) findViewById(R.id.meta)).setText(getString(R.string.detail_meta_loading, id));
         ((Button) findViewById(R.id.watch)).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Intent i = new Intent(DetailActivity.this, PlayerActivity.class);
@@ -35,16 +36,21 @@ public class DetailActivity extends Activity {
                 try { return Net.fetchThumbInfo(id); } catch (Exception e) { error = e.toString(); return null; }
             }
             protected void onPostExecute(JSONObject o) {
-                TextView meta = (TextView) findViewById(R.id.meta);
-                TextView desc = (TextView) findViewById(R.id.desc);
-                if (o == null) { meta.setText(id + "  詳細取得失敗: " + error); return; }
+                TextView meta = findViewById(R.id.meta);
+                TextView desc = findViewById(R.id.desc);
+                if (o == null) {
+                    meta.setText(getString(R.string.detail_meta_failed, id, error));
+                    return;
+                }
                 ((TextView) findViewById(R.id.title)).setText(o.optString("title"));
-                meta.setText(id
-                        + "\n再生: " + Net.fmtCount(o.optLong("viewCounter"))
-                        + "  コメント: " + Net.fmtCount(o.optLong("commentNum"))
-                        + "  マイリスト: " + Net.fmtCount(o.optLong("mylistCounter"))
-                        + "\n長さ: " + o.optString("length") + "  投稿: " + o.optString("startTime").replace('T', ' ')
-                        + "\nタグ: " + o.optString("tags"));
+                meta.setText(getString(R.string.detail_meta,
+                        id,
+                        Net.fmtCount(o.optLong("viewCounter")),
+                        Net.fmtCount(o.optLong("commentNum")),
+                        Net.fmtCount(o.optLong("mylistCounter")),
+                        o.optString("length"),
+                        o.optString("startTime").replace('T', ' '),
+                        o.optString("tags")));
                 desc.setText(o.optString("description"));
                 final String t = o.optString("thumbnailUrl", thumb);
                 new AsyncTask<Void, Void, Bitmap>() {

@@ -1,8 +1,5 @@
 package com.xp.nicoics;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -14,6 +11,9 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Fetches comments from the nvcomment API (the same one the web player uses)
@@ -54,18 +54,18 @@ public class Danmaku {
     /** Hard cap so an old device is not buried in comments. */
     private static final int MAX_COMMENTS = 30000;
 
-    private static final Map<String, Integer> COLORS = new HashMap<String, Integer>();
+    private static final Map<String, Integer> COLORS = new HashMap<>();
     static {
-        COLORS.put("white", Integer.valueOf(0xFFFFFF));
-        COLORS.put("black", Integer.valueOf(0x000000));
-        COLORS.put("red", Integer.valueOf(0xFF0000));
-        COLORS.put("blue", Integer.valueOf(0x0000FF));
-        COLORS.put("green", Integer.valueOf(0x00FF00));
-        COLORS.put("yellow", Integer.valueOf(0xFFFF00));
-        COLORS.put("pink", Integer.valueOf(0xFF8080));
-        COLORS.put("orange", Integer.valueOf(0xFFCC00));
-        COLORS.put("cyan", Integer.valueOf(0x00FFFF));
-        COLORS.put("purple", Integer.valueOf(0xC000FF));
+        COLORS.put("white", 0xFFFFFF);
+        COLORS.put("black", 0x000000);
+        COLORS.put("red", 0xFF0000);
+        COLORS.put("blue", 0x0000FF);
+        COLORS.put("green", 0x00FF00);
+        COLORS.put("yellow", 0xFFFF00);
+        COLORS.put("pink", 0xFF8080);
+        COLORS.put("orange", 0xFFCC00);
+        COLORS.put("cyan", 0x00FFFF);
+        COLORS.put("purple", 0xC000FF);
     }
 
     public static ArrayList<Comment> fetch(WatchApi.NvInfo nv) throws IOException {
@@ -76,24 +76,23 @@ public class Danmaku {
      * Standard fetch plus, when pages > 0, up to that many 1000-comment pages
      * of history per thread (the comment-zouryou mechanism).
      */
-    public static Result fetchEx(WatchApi.NvInfo nv, int pages, Progress progress)
-            throws IOException {
+    public static Result fetchEx(WatchApi.NvInfo nv, int pages, Progress progress) throws IOException {
         JSONObject params;
         try {
             params = new JSONObject(nv.paramsJson);
-        } catch (Exception e) {
-            throw new IOException("コメント要求の生成に失敗しました");
+        } catch (Exception ignored) {
+            throw new IOException(Res.get(R.string.error_comment_request));
         }
         Result result = new Result();
-        ArrayList<Comment> out = new ArrayList<Comment>();
-        Set<String> seen = new HashSet<String>();
+        ArrayList<Comment> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
 
         // 1) Standard request: all targets at once (what the official player loads).
         JSONObject root = postThreads(nv, nv.threadKey, params, new JSONObject());
         JSONObject data = root.optJSONObject("data");
         JSONArray threads = (data != null) ? data.optJSONArray("threads") : null;
         if (threads == null) {
-            throw new IOException("コメントが取得できませんでした");
+            throw new IOException(Res.get(R.string.error_comment_fetch));
         }
         for (int t = 0; t < threads.length(); t++) {
             JSONObject thread = threads.optJSONObject(t);
@@ -127,7 +126,7 @@ public class Danmaku {
                             single.put("language", language);
                             additionals.put("res_from", -1000);
                             additionals.put("when", when);
-                        } catch (Exception e) {
+                        } catch (Exception ignored) {
                             stop = true;
                             break;
                         }
@@ -172,51 +171,51 @@ public class Danmaku {
             }
         }
 
-        Collections.sort(out, new Comparator<Comment>() {
-            @Override public int compare(Comment a, Comment b) {
-                return (a.vposMs < b.vposMs) ? -1 : ((a.vposMs > b.vposMs) ? 1 : 0);
+        out.sort(new Comparator<Comment>() {
+            @Override
+            public int compare(Comment a, Comment b) {
+                return Integer.compare(a.vposMs, b.vposMs);
             }
         });
         result.list = out;
         return result;
     }
 
-    private static JSONObject postThreads(WatchApi.NvInfo nv, String threadKey,
-            JSONObject params, JSONObject additionals) throws IOException {
+    private static JSONObject postThreads(WatchApi.NvInfo nv, String threadKey, JSONObject params, JSONObject additionals) throws IOException {
         JSONObject reqBody = new JSONObject();
         try {
             reqBody.put("params", params);
             reqBody.put("threadKey", threadKey);
             reqBody.put("additionals", additionals);
-        } catch (Exception e) {
-            throw new IOException("コメント要求の生成に失敗しました");
+        } catch (Exception ignored) {
+            throw new IOException(Res.get(R.string.error_comment_request));
         }
-        Map<String, String> h = new HashMap<String, String>();
+        Map<String, String> h = new HashMap<>();
         h.put("X-Frontend-ID", "6");
         h.put("X-Frontend-Version", "0");
         h.put("Content-Type", "application/json");
         GuestHttps.Response r = GuestHttps.post(nv.server + "/v1/threads", h,
-                reqBody.toString().getBytes("UTF-8"));
+                Chars.encode(reqBody.toString(), "UTF-8"));
         try {
             return new JSONObject(r.text());
-        } catch (Exception e) {
-            throw new IOException("コメント応答を解析できません (HTTP " + r.status + ")");
+        } catch (Exception ignored) {
+            throw new IOException(Res.get(R.string.error_comment_parse, r.status));
         }
     }
 
     /** New thread key for when the server reports EXPIRED_TOKEN. */
     private static String refreshThreadKey(String videoId) {
         try {
-            Map<String, String> h = new HashMap<String, String>();
+            Map<String, String> h = new HashMap<>();
             h.put("X-Frontend-ID", "6");
             h.put("X-Frontend-Version", "0");
             GuestHttps.Response r = GuestHttps.get(
-                    "https://nvapi.nicovideo.jp/v1/comment/keys/thread?videoId=" + videoId, h);
+                    "https://nvapi.nicovideo.jp/v1/comment/keys/thread" + "?videoId=" + videoId, h);
             JSONObject root = new JSONObject(r.text());
             JSONObject data = root.optJSONObject("data");
             String key = (data != null) ? data.optString("threadKey", "") : "";
-            return (key.length() > 0) ? key : null;
-        } catch (Exception e) {
+            return (!key.isEmpty()) ? key : null;
+        } catch (Exception ignored) {
             return null;
         }
     }
@@ -233,7 +232,7 @@ public class Danmaku {
             SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US);
             Date d = f.parse(t);
             return (d != null) ? d.getTime() / 1000L : -1;
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return -1;
         }
     }
@@ -243,7 +242,7 @@ public class Danmaku {
             JSONObject c = comments.optJSONObject(i);
             if (c == null) continue;
             String id = c.optString("id", "");
-            String key = (id.length() > 0) ? id
+            String key = (!id.isEmpty()) ? id
                     : ("n" + c.optInt("no", 0) + ":" + c.optInt("vposMs", 0));
             if (!seen.add(key)) continue;
             Comment dc = parseComment(c);
@@ -258,7 +257,7 @@ public class Danmaku {
         // NG-score filter (same idea as the official client's filter)
         if (c.optInt("score", 0) <= -10000) return null;
         String body = c.optString("body", "").replace('\n', ' ').trim();
-        if (body.length() == 0) return null;
+        if (body.isEmpty()) return null;
         if (body.length() > 100) body = body.substring(0, 100);
         Comment dc = new Comment();
         dc.vposMs = c.optInt("vposMs", 0);
@@ -280,7 +279,7 @@ public class Danmaku {
                     } catch (Exception ignored) {}
                 } else {
                     Integer col = COLORS.get(cmd);
-                    if (col != null) dc.color = 0xFF000000 | col.intValue();
+                    if (col != null) dc.color = 0xFF000000 | col;
                 }
             }
         }

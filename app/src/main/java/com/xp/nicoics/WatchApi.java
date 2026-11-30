@@ -29,7 +29,7 @@ public class WatchApi {
         public String initUrl;
         public String keyUrl;
         public byte[] keyIv; // may be null -> use media sequence
-        public List<String> segments = new ArrayList<String>();
+        public List<String> segments = new ArrayList<>();
     }
 
     public static class PlayInfo {
@@ -71,7 +71,7 @@ public class WatchApi {
         info.threadKey = nv.optString("threadKey", "");
         JSONObject params = nv.optJSONObject("params");
         info.paramsJson = (params != null) ? params.toString() : null;
-        if (info.threadKey.length() == 0 || info.paramsJson == null) return null;
+        if (info.threadKey.isEmpty() || info.paramsJson == null) return null;
         return info;
     }
 
@@ -160,7 +160,7 @@ public class WatchApi {
         try {
             root = new JSONObject(body);
         } catch (Exception e) {
-            throw new IOException("watch API応答を解析できません (HTTP " + r.status + ")");
+            throw new IOException(Res.get(R.string.error_watch_parse, r.status));
         }
         JSONObject meta = root.optJSONObject("meta");
         int status = (meta != null) ? meta.optInt("status", 0) : 0;
@@ -170,14 +170,15 @@ public class WatchApi {
             String errorCode = (meta != null) ? meta.optString("errorCode", "") : "";
             if ("PREMIUM_ONLY".equals(reason) || "CHANNEL_MEMBER_ONLY".equals(reason)
                     || "PPV_VIDEO".equals(reason) || "HARMFUL_VIDEO".equals(reason)) {
-                throw new LoginRequired("この動画はログインが必要です (" + reason + ")。メイン画面からログインしてください");
+                throw new LoginRequired(Res.get(R.string.error_watch_login_required, reason));
             }
-            throw new IOException("watch APIエラー: " + errorCode + " " + reason + " (HTTP " + r.status + ")");
+            throw new IOException(Res.get(R.string.error_watch_api,
+                    errorCode, reason, r.status));
         }
 
         JSONObject mediaObj = data.optJSONObject("media");
         JSONObject domand = (mediaObj != null) ? mediaObj.optJSONObject("domand") : null;
-        if (domand == null) throw new LoginRequired("再生用メディア情報がありません (ログインが必要な動画の可能性があります)");
+        if (domand == null) throw new LoginRequired(Res.get(R.string.error_watch_no_media));
 
         JSONArray videos = domand.optJSONArray("videos");
         JSONArray audios = domand.optJSONArray("audios");
@@ -209,8 +210,8 @@ public class WatchApi {
                 if (score > bestAudioScore) { bestAudioScore = score; chosenAudio = id; }
             }
         }
-        if (chosenVideo == null || chosenAudio == null || accessKey.length() == 0) {
-            throw new LoginRequired("利用可能な映像/音声がありません (ログインが必要な動画の可能性があります)");
+        if (chosenVideo == null || chosenAudio == null || accessKey.isEmpty()) {
+            throw new LoginRequired(Res.get(R.string.error_watch_no_tracks));
         }
 
         // access-rights: request all available combos, like the web player does
@@ -229,17 +230,18 @@ public class WatchApi {
         h.put("X-Request-With", "https://www.nicovideo.jp");
         h.put("Content-Type", "application/json");
         String arUrl = "https://nvapi.nicovideo.jp/v1/watch/" + videoId + "/access-rights/hls?actionTrackId="
-                + java.net.URLEncoder.encode(trackId, "UTF-8");
-        GuestHttps.Response ar = GuestHttps.post(arUrl, h, ("{\"outputs\":" + outputs + "}").getBytes("UTF-8"));
+                + Chars.encodeUrl(trackId);
+        GuestHttps.Response ar = GuestHttps.post(arUrl, h, Chars.encode("{\"outputs\":" + outputs + "}", "UTF-8"));
         String contentUrl;
         try {
             contentUrl = new JSONObject(ar.text()).getJSONObject("data").getString("contentUrl");
-        } catch (Exception e) {
-            throw new IOException("access-rights応答を解析できません (HTTP " + ar.status + "): " + abbrev(ar.text()));
+        } catch (Exception ignored) {
+            throw new IOException(Res.get(R.string.error_access_rights_parse,
+                    ar.status, abbrev(ar.text())));
         }
 
         // master playlist
-        Map<String, String> ref = new HashMap<String, String>();
+        Map<String, String> ref = new HashMap<>();
         ref.put("Referer", "https://www.nicovideo.jp/");
         GuestHttps.Response master = GuestHttps.get(contentUrl, ref);
         String masterText = master.text();
@@ -269,7 +271,7 @@ public class WatchApi {
                 String u = null;
                 for (int j = i + 1; j < lines.length; j++) {
                     String t = lines[j].trim();
-                    if (t.length() == 0) continue;
+                    if (t.isEmpty()) continue;
                     u = t;
                     break;
                 }
@@ -292,7 +294,7 @@ public class WatchApi {
                     : (byRes != null) ? byRes
                     : (byBw != null) ? byBw : firstUrl;
         }
-        if (videoPlaylistUrl == null) throw new IOException("master playlistに映像が見つかりません");
+        if (videoPlaylistUrl == null) throw new IOException(Res.get(R.string.error_master_no_video));
         videoPlaylistUrl = resolveUri(contentUrl, videoPlaylistUrl);
         if (audioPlaylistUrl != null) audioPlaylistUrl = resolveUri(contentUrl, audioPlaylistUrl);
 
@@ -324,11 +326,13 @@ public class WatchApi {
                         t.keyIv[i] = (byte) Integer.parseInt(iv.substring(2 + i * 2, 4 + i * 2), 16);
                     }
                 }
-            } else if (line.length() > 0 && !line.startsWith("#")) {
+            } else if (!line.isEmpty() && !line.startsWith("#")) {
                 t.segments.add(resolveUri(playlistUrl, line));
             }
         }
-        if (t.initUrl == null || t.segments.isEmpty()) throw new IOException("media playlistの解析に失敗しました");
+        if (t.initUrl == null || t.segments.isEmpty()) {
+            throw new IOException(Res.get(R.string.error_media_playlist));
+        }
         return t;
     }
 

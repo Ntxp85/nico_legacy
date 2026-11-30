@@ -82,7 +82,7 @@ public class StreamServer {
                         out.flush();
                     } else {
                         if (engine.isFinished()) break;
-                        try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+                        try { Thread.sleep(250); } catch (InterruptedException ignored) { break; }
                     }
                 }
             } finally {

@@ -1,32 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="8dp">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="ニコニコ動画 for Android 4.0.4 (非公式リメイク)" android:textSize="16sp" />
-    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="単体モード (ゲストAPI・TLS 1.2内蔵)" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <EditText android:id="@+id/query" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:hint="検索ワード" android:singleLine="true" />
-        <Button android:id="@+id/search" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="検索" />
-        <Button android:id="@+id/ranking" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="週間ランキング" />
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/main_header"
+        android:textSize="16sp" />
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:text="@string/main_status_standalone"
+        android:textSize="12sp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <EditText
+            android:id="@+id/query"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/hint_search"
+            android:singleLine="true" />
+        <Button
+            android:id="@+id/search"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_search" />
+        <Button
+            android:id="@+id/ranking"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_ranking" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <EditText android:id="@+id/id_input" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:hint="動画ID・URL (sm12345678)" android:singleLine="true" />
-        <Button android:id="@+id/id_open" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="IDで開く" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <EditText
+            android:id="@+id/id_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/hint_video_id"
+            android:singleLine="true" />
+        <Button
+            android:id="@+id/id_open"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_open_id" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <TextView android:id="@+id/login_status" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:textSize="12sp" android:text="ゲストモード" android:singleLine="true" android:ellipsize="end" />
-        <Button android:id="@+id/login" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ログイン" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/login_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/login_status_guest"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/login"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_login" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <Spinner android:id="@+id/sort_spinner" android:layout_width="0dp" android:layout_height="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <Spinner
+            android:id="@+id/sort_spinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1" />
-        <CheckBox android:id="@+id/tag_mode" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="タグ完全一致" android:textSize="12sp" />
+        <CheckBox
+            android:id="@+id/tag_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/label_tag_exact"
+            android:textSize="12sp" />
     </LinearLayout>
-    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 </LinearLayout>

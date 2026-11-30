@@ -21,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 
 public class PlayerActivity extends Activity {
 
@@ -32,8 +33,8 @@ public class PlayerActivity extends Activity {
     // Comment boost = how many 1000-comment history pages to fetch per thread
     // (the comment-zouryou mechanism). 0 = the standard set only.
     private static final int[] PAGE_LEVELS = {0, 3, 6, 10, 30};
-    private static final String[] PAGE_LABELS = {"増量:標準", "増量:+3頁", "増量:+6頁", "増量:+10頁", "増量:最大"};
     private int pageIndex = 0;
+    private String[] boostLabels;
     private int commentGen = 0;
     private boolean danmakuOn = true;
     private Button fileButton;
@@ -92,16 +93,17 @@ public class PlayerActivity extends Activity {
         danmakuButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 danmakuOn = !danmakuOn;
-                danmakuButton.setText(danmakuOn ? "弾幕ON" : "弾幕OFF");
+                danmakuButton.setText(danmakuOn ? R.string.danmaku_on : R.string.danmaku_off);
                 danmakuView.setVisibility(danmakuOn ? View.VISIBLE : View.GONE);
                 if (danmakuOn) danmakuView.start(); else danmakuView.stop();
             }
         });
+        boostLabels = Res.array(R.array.comment_boost_labels);
         boostButton = (Button) findViewById(R.id.boost_button);
         boostButton.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 pageIndex = (pageIndex + 1) % PAGE_LEVELS.length;
-                boostButton.setText(PAGE_LABELS[pageIndex]);
+                setBoostLabel();
                 startCommentFetch();
             }
         });
@@ -141,7 +143,7 @@ public class PlayerActivity extends Activity {
         // No setTitle(): the player activity uses a NoTitleBar theme so that
         // fullscreen is really fullscreen (a title bar stayed visible before).
         if (videoId == null) {
-            status.setText("動画IDがありません");
+            status.setText(R.string.player_no_video_id);
             return;
         }
 
@@ -157,18 +159,19 @@ public class PlayerActivity extends Activity {
                     // cause is a variant the old hardware decoder cannot take.
                     autoRetried = true;
                     lowMode = true;
-                    uiStatus("プレイヤーエラー (what=" + what + ", extra=" + extra
-                            + ")。最低画質で再試行します…");
+                    uiStatus(getString(R.string.player_error_retrying, what, extra));
                     try { videoView.stopPlayback(); } catch (Exception ignored) {}
                     startEngineAndServer();
                     return true;
                 }
                 String summary = (engine != null && engine.streamSummary != null
-                        && engine.streamSummary.length() > 0)
+                        && !engine.streamSummary.isEmpty())
                         ? engine.streamSummary : videoId;
-                uiStatus("プレイヤーエラー (what=" + what + ", extra=" + extra + ")。"
-                        + ((engine != null && engine.isComplete()) ? "「ファイル再生」を試してください" : "ダウンロード完了後に「ファイル再生」を試してください")
-                        + " [" + summary + "]");
+                uiStatus(getString(R.string.player_error, what, extra,
+                        getString((engine != null && engine.isComplete())
+                                ? R.string.player_error_try_file
+                                : R.string.player_error_wait_file),
+                        summary));
                 exportTsFiles();
                 return true;
             }
@@ -206,8 +209,8 @@ public class PlayerActivity extends Activity {
                 if (copied > 0) {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            status.setText(status.getText()
-                                    + "\n診断用に変換済みTSを /sdcard/NicoLegacy_" + id + ".ts へ保存しました");
+                            status.setText(status.getText() + "\n"
+                                    + getString(R.string.player_ts_exported, id));
                         }
                     });
                 }
@@ -221,7 +224,7 @@ public class PlayerActivity extends Activity {
         int dur;
         try {
             dur = videoView.getDuration();
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return;
         }
         if (dur <= 0) return;
@@ -229,7 +232,7 @@ public class PlayerActivity extends Activity {
         if (side != seekSide || now - lastSeekTapMs > 900 || seekBasePos < 0) {
             try {
                 seekBasePos = videoView.getCurrentPosition();
-            } catch (Exception e) {
+            } catch (Exception ignored) {
                 return;
             }
             seekAccumMs = 0;
@@ -248,7 +251,9 @@ public class PlayerActivity extends Activity {
         if (other != null) other.setVisibility(View.GONE);
         if (ind != null) {
             int secs = Math.abs(seekAccumMs) / 1000;
-            ind.setText(side < 0 ? ("◀◀ " + secs + "秒") : (secs + "秒 ▶▶"));
+            ind.setText(getString(side < 0
+                    ? R.string.seek_back_seconds
+                    : R.string.seek_forward_seconds, secs));
             ind.setVisibility(View.VISIBLE);
         }
         uiHandler.removeCallbacks(hideSeekIndicators);
@@ -271,7 +276,7 @@ public class PlayerActivity extends Activity {
         engine = new PlayerEngine(getCacheDir(), videoId, lowMode);
 
         if (engine.isComplete()) {
-            status.setText("キャッシュ済みです" + (lowMode ? " (低画質)" : ""));
+            status.setText(lowMode ? R.string.player_status_cached_low : R.string.player_status_cached);
             fileButton.setEnabled(true);
             playFile();
             return;
@@ -298,16 +303,17 @@ public class PlayerActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             fileButton.setEnabled(true);
-                            uiStatus("ダウンロード完了。このまま続けて再生できます。切り替える場合は「ファイル再生」");
+                            uiStatus(getString(R.string.player_status_done));
                         }
                     });
                 }
                 @Override public void onError(final String message) {
-                    uiStatus("失敗: " + message);
+                    uiStatus(getString(R.string.player_status_failed, message));
                 }
             });
         } catch (Exception e) {
-            status.setText("起動失敗: " + e.getMessage());
+            status.setText(getString(R.string.player_status_start_failed,
+                    String.valueOf(e.getMessage())));
         }
     }
 
@@ -326,7 +332,7 @@ public class PlayerActivity extends Activity {
                             if (pages <= 0 || gen != commentGen) return;
                             runOnUiThread(new Runnable() {
                                 @Override public void run() {
-                                    uiStatus("コメント増量取得中… " + total + "件");
+                                    uiStatus(getString(R.string.status_comment_boost_progress, total));
                                 }
                             });
                         }
@@ -338,11 +344,9 @@ public class PlayerActivity extends Activity {
                             if (danmakuOn) danmakuView.start();
                             if (pages > 0) {
                                 if (res.loginRequired) {
-                                    uiStatus("増量にはログインが必要です（ゲストでは過去ログ不可）。コメント "
-                                            + res.list.size() + "件を表示");
+                                    uiStatus(getString(R.string.status_comment_login_required, res.list.size()));
                                 } else {
-                                    uiStatus("コメント " + res.list.size() + "件（全 "
-                                            + res.totalAvailable + "件中）");
+                                    uiStatus(getString(R.string.status_comment_count, res.list.size(), res.totalAvailable));
                                 }
                             }
                         }
@@ -376,7 +380,7 @@ public class PlayerActivity extends Activity {
         }
         status.setVisibility(on ? View.GONE : View.VISIBLE);
         bottomBar.setVisibility(on ? View.GONE : View.VISIBLE);
-        fsButton.setText(on ? "戻す" : "大画面");
+        fsButton.setText(on ? R.string.action_restore_screen : R.string.action_fullscreen);
         fsButton.setVisibility(View.VISIBLE);
         uiHandler.removeCallbacks(hideFsButton);
         if (on) uiHandler.postDelayed(hideFsButton, 3500); // auto-hide the exit button too
@@ -388,9 +392,9 @@ public class PlayerActivity extends Activity {
     private void setSystemUiVisibility(boolean fullscreenOn) {
         try {
             View decor = getWindow().getDecorView();
-            java.lang.reflect.Method m = decor.getClass().getMethod("setSystemUiVisibility", int.class);
+            Method m = decor.getClass().getMethod("setSystemUiVisibility", int.class);
             // SYSTEM_UI_FLAG_LOW_PROFILE(1) | HIDE_NAVIGATION(2) | FULLSCREEN(4)
-            m.invoke(decor, Integer.valueOf(fullscreenOn ? (1 | 2 | 4) : 0));
+            m.invoke(decor, fullscreenOn ? (1 | 2 | 4) : 0);
         } catch (Exception ignored) {}
     }
 
@@ -417,8 +421,18 @@ public class PlayerActivity extends Activity {
             videoView.setVideoPath(f.getAbsolutePath());
             videoView.requestFocus();
             videoView.start();
-            uiStatus("ファイルから再生中: " + f.getName());
+            uiStatus(getString(R.string.player_status_playing_file, f.getName()));
         }
+    }
+
+    private void setBoostLabel() {
+        if (boostButton == null) return;
+        if (boostLabels == null || boostLabels.length == 0) {
+            boostLabels = Res.array(R.array.comment_boost_labels);
+        }
+        String label = (pageIndex < boostLabels.length) ? boostLabels[pageIndex] : null;
+        if (label == null || label.isEmpty()) label = getString(R.string.comment_boost_default);
+        boostButton.setText(label);
     }
 
     private void uiStatus(final String text) {

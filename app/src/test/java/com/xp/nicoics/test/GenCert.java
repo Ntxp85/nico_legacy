@@ -1,8 +1,13 @@
-import java.io.*;
+package com.xp.nicoics.test;
+
+import java.io.FileOutputStream;
 import java.math.BigInteger;
-import java.security.*;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Security;
 import java.security.cert.X509Certificate;
 import java.util.Date;
+
 import org.bouncycastle.x509.X509V3CertificateGenerator;
 
 /** One-off: writes /tmp/server-key.der (PKCS8) and /tmp/server-cert.der. */

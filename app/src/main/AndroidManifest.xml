@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-sdk android:minSdkVersion="3" android:targetSdkVersion="15" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="@packageName@">
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <application android:label="nico legacy" android:icon="@drawable/ic_launcher">
-        <activity android:name=".MainActivity" android:label="nico legacy">
+
+    <application
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".DetailActivity" android:label="動画情報" />
-        <activity android:name=".PlayerActivity" android:label="再生"
-            android:theme="@android:style/Theme.NoTitleBar"
-            android:configChanges="orientation|keyboardHidden|screenSize" />
-        <activity android:name=".LoginActivity" android:label="ログイン" />
+
+        <activity
+            android:name=".DetailActivity"
+            android:label="@string/title_detail" />
+
+        <activity
+            android:name=".PlayerActivity"
+            android:configChanges="orientation|keyboardHidden|screenSize"
+            android:label="@string/title_player"
+            android:theme="@android:style/Theme.NoTitleBar" />
+
+        <activity
+            android:name=".LoginActivity"
+            android:label="@string/title_login" />
+
     </application>
+
 </manifest>

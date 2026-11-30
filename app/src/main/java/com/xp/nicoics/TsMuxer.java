@@ -51,11 +51,7 @@ public class TsMuxer {
     static long u64(byte[] b, int o) { return (u32(b, o) << 32) | u32(b, o + 4); }
     static String type(byte[] b, int o) {
         // String(byte[],int,int,String) is API 1; the Charset overload is API 9+.
-        try {
-            return new String(b, o, 4, "US-ASCII");
-        } catch (java.io.UnsupportedEncodingException e) {
-            return new String(b, o, 4);
-        }
+        return Chars.decode(b, o, 4, "US-ASCII");
     }
     static int boxHeader(byte[] b, int off) { return (u32(b, off) == 1) ? 16 : 8; }
     static long boxSize(byte[] b, int off, int limit) {
@@ -160,7 +156,7 @@ public class TsMuxer {
 
     private static void parseSps(byte[] sps, TrackInfo t) {
         try {
-            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
             for (int i = 1; i < sps.length; i++) {
                 if (i + 2 < sps.length && sps[i] == 0 && sps[i + 1] == 0 && sps[i + 2] == 3) {
                     o.write(0); o.write(0); i += 2;
@@ -528,8 +524,8 @@ public class TsMuxer {
     /** Write one segment pair (video + audio), interleaved by DTS. Either side may be null. */
     public void writeSegmentPair(byte[] vSeg, SegmentSamples vSamples, byte[] aSeg, SegmentSamples aSamples) throws IOException {
         writeTables();
-        List<Sample> vs = (vSamples != null) ? vSamples.samples : new ArrayList<Sample>();
-        List<Sample> as = (aSamples != null) ? aSamples.samples : new ArrayList<Sample>();
+        List<Sample> vs = (vSamples != null) ? vSamples.samples : new ArrayList<>();
+        List<Sample> as = (aSamples != null) ? aSamples.samples : new ArrayList<>();
         int vi = 0, ai = 0;
         while (vi < vs.size() || ai < as.size()) {
             boolean takeVideo;

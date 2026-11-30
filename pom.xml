@@ -1,0 +1,540 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="http://maven.apache.org/POM/4.0.0"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.xp.nicoics</groupId>
+  <artifactId>NicoLegacy</artifactId>
+  <version>0.5-beta</version>
+  <!-- versionCode は、properties.android.versionCode -->
+
+  <packaging>jar</packaging>
+
+  <name>${project.artifactId}</name>
+  <description>Unofficial niconico client for Android 1.5+</description>
+
+  <repositories>
+    <repository>
+      <id>google-maven</id>
+      <url>https://dl.google.com/dl/android/maven2/</url>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+
+  <properties>
+    <android.minSdk>3</android.minSdk>
+    <android.targetSdk>15</android.targetSdk>
+
+    <!-- versionCode -->
+    <android.versionCode>17</android.versionCode>
+
+    <maven.compiler.source>8</maven.compiler.source>
+    <maven.compiler.target>8</maven.compiler.target>
+
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <android.sdk.dir>${env.ANDROID_HOME}</android.sdk.dir>
+    <android.sdk.api>36.1</android.sdk.api> <!-- compileSdk -->
+    <android.sdk.buildTools>36.1.0</android.sdk.buildTools>
+
+    <android.jar>${android.sdk.dir}/platforms/android-${android.sdk.api}/android.jar</android.jar>
+    <android.buildTools.dir>${android.sdk.dir}/build-tools/${android.sdk.buildTools}</android.buildTools.dir>
+    <android.aapt2>${android.buildTools.dir}/aapt2${exe.suffix}</android.aapt2>
+    <android.zipalign>${android.buildTools.dir}/zipalign${exe.suffix}</android.zipalign>
+    <android.apksigner.jar>${android.buildTools.dir}/lib/apksigner.jar</android.apksigner.jar>
+    <exe.suffix></exe.suffix> <!-- Windows 用の予約変数（バイナリに .exe を付ける） -->
+
+    <android.app.package>${project.groupId}</android.app.package>
+    <android.versionName>${project.version}</android.versionName>
+    <android.r8.minApi>${android.minSdk}</android.r8.minApi>
+    <apk.file>${project.build.directory}/${project.artifactId}-${project.version}.apk</apk.file>
+
+    <android.signing.keystore>${user.home}/.android/debug.keystore</android.signing.keystore>
+    <android.signing.storepass>android</android.signing.storepass>
+    <android.signing.keypass>android</android.signing.keypass>
+    <android.signing.alias>androiddebugkey</android.signing.alias>
+    <android.signing.dname>CN=Android Debug,O=Android,C=US</android.signing.dname>
+
+    <bouncycastle.version>1.70</bouncycastle.version>
+    <r8.version>9.5.34</r8.version>
+
+    <android.res.dir>${project.basedir}/app/src/main/res</android.res.dir>
+    <android.assets.dir>${project.basedir}/app/src/main/assets</android.assets.dir>
+    <android.manifest>${project.basedir}/app/src/main/AndroidManifest.xml</android.manifest>
+    <android.proguard.rules>${project.basedir}/app/proguard-rules.pro</android.proguard.rules>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.google.android</groupId>
+      <!-- android.jar の解決 (IntelliJ用)-->
+      <artifactId>android</artifactId>
+      <version>${android.sdk.api}</version>
+      <scope>system</scope>
+      <systemPath>${android.jar}</systemPath>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk15on</artifactId>
+      <version>${bouncycastle.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bctls-jdk15on</artifactId>
+      <version>${bouncycastle.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcutil-jdk15on</artifactId>
+      <version>${bouncycastle.version}</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>${project.basedir}/app/src/main/java</sourceDirectory>
+    <testSourceDirectory>${project.basedir}/app/src/test/java</testSourceDirectory>
+    <resources>
+      <resource>
+        <directory>${project.basedir}/app/src/main/java</directory>
+        <excludes>
+          <exclude>**/*</exclude>
+        </excludes>
+      </resource>
+    </resources>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <version>3.7.0</version>
+        <executions>
+          <execution>
+            <id>enforce-toolchain</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireMavenVersion>
+                  <version>[3.9.0,)</version>
+                </requireMavenVersion>
+                <requireJavaVersion>
+                  <version>[11,)</version>
+                </requireJavaVersion>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.11.0</version>
+        <executions>
+          <execution>
+            <id>fetch-r8</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.android.tools</groupId>
+                  <artifactId>r8</artifactId>
+                  <version>${r8.version}</version>
+                  <outputDirectory>${project.build.directory}/tools</outputDirectory>
+                  <destFileName>r8.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <execution>
+            <id>fetch-bouncycastle</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.bouncycastle</groupId>
+                  <artifactId>bcprov-jdk15on</artifactId>
+                  <version>${bouncycastle.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.bouncycastle</groupId>
+                  <artifactId>bctls-jdk15on</artifactId>
+                  <version>${bouncycastle.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.bouncycastle</groupId>
+                  <artifactId>bcutil-jdk15on</artifactId>
+                  <version>${bouncycastle.version}</version>
+                </artifactItem>
+              </artifactItems>
+              <outputDirectory>${project.build.directory}/deps</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.2.0</version>
+        <executions>
+          <execution>
+            <id>check-toolchain</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <fail message="Android SDK not found under ${android.sdk.dir}&#10;Set ANDROID_HOME, or pass -Dandroid.sdk.dir=/path/to/sdk.&#10;Expected: ${android.jar} and ${android.buildTools.dir}">
+                  <condition>
+                    <or>
+                      <not>
+                        <available file="${android.sdk.dir}" type="dir"/>
+                      </not>
+                      <not>
+                        <available file="${android.jar}" type="file"/>
+                      </not>
+                    </or>
+                  </condition>
+                </fail>
+                <fail message="Android build-tools ${android.sdk.buildTools} not found (${android.buildTools.dir}).&#10;Install it with sdkmanager &quot;build-tools;${android.sdk.buildTools}&quot; or pass -Dandroid.sdk.buildTools=&lt;version&gt;.">
+                  <condition>
+                    <or>
+                      <not>
+                        <available file="${android.aapt2}" type="file"/>
+                      </not>
+                      <not>
+                        <available file="${android.zipalign}" type="file"/>
+                      </not>
+                      <not>
+                        <available file="${android.apksigner.jar}" type="file"/>
+                      </not>
+                    </or>
+                  </condition>
+                </fail>
+                <fail message="android.jar not found: ${android.jar}&#10;Install the platform with: sdkmanager &quot;platforms;android-${android.sdk.api}&quot; (or pass -Dandroid.sdk.api=&lt;level&gt;).">
+                  <condition>
+                    <not>
+                      <available file="${android.jar}" type="file"/>
+                    </not>
+                  </condition>
+                </fail>
+              </target>
+            </configuration>
+          </execution>
+
+          <execution>
+            <id>generate-debug-keystore</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <dirname file="${android.signing.keystore}"
+                    property="android.signing.keystore.dir" />
+                <mkdir dir="${android.signing.keystore.dir}"/>
+                <exec executable="sh" failonerror="true" osfamily="unix">
+                  <arg value="-c"/>
+                  <arg value="test -f &quot;$1&quot; || exec &quot;$2&quot; -genkey -keystore &quot;$1&quot; -alias &quot;$3&quot; -keyalg RSA -keysize 2048 -validity 10000 -storepass &quot;$4&quot; -keypass &quot;$5&quot; -dname &quot;$6&quot;"/>
+                  <arg value="sh"/>
+                  <arg file="${android.signing.keystore}"/>
+                  <arg value="${java.home}/bin/keytool"/>
+                  <arg value="${android.signing.alias}"/>
+                  <arg value="${android.signing.storepass}"/>
+                  <arg value="${android.signing.keypass}"/>
+                  <arg value="${android.signing.dname}"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+
+          <execution>
+            <id>aapt2-link</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <mkdir dir="${project.build.directory}/aapt2"/>
+                <delete dir="${project.build.directory}/generated-sources/aapt2"/>
+                <mkdir dir="${project.build.directory}/generated-sources/aapt2"/>
+
+                <copy file="${android.manifest}"
+                    tofile="${project.build.directory}/AndroidManifest.xml"
+                    overwrite="true">
+                  <filterset>
+                    <filter token="packageName" value="${android.app.package}"/>
+                  </filterset>
+                </copy>
+
+                <exec executable="${android.aapt2}" failonerror="true">
+                  <arg value="compile"/>
+                  <arg value="--dir"/>
+                  <arg file="${android.res.dir}"/>
+                  <arg value="-o"/>
+                  <arg file="${project.build.directory}/aapt2/res.zip"/>
+                </exec>
+
+                <exec executable="${android.aapt2}" failonerror="true">
+                  <arg value="link"/>
+                  <arg value="-o"/>
+                  <arg file="${project.build.directory}/aapt2/base.apk"/>
+                  <arg value="-I"/>
+                  <arg file="${android.jar}"/>
+                  <arg value="--manifest"/>
+                  <arg file="${project.build.directory}/AndroidManifest.xml"/>
+                  <arg value="-A"/>
+                  <arg file="${android.assets.dir}"/>
+                  <arg value="--min-sdk-version"/>
+                  <arg value="${android.minSdk}"/>
+                  <arg value="--target-sdk-version"/>
+                  <arg value="${android.targetSdk}"/>
+                  <arg value="--version-code"/>
+                  <arg value="${android.versionCode}"/>
+                  <arg value="--version-name"/>
+                  <arg value="${android.versionName}"/>
+                  <arg value="--java"/>
+                  <arg file="${project.build.directory}/generated-sources/aapt2"/>
+                  <arg file="${project.build.directory}/aapt2/res.zip"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+
+          <execution>
+            <id>r8-dex</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <delete dir="${project.build.directory}/r8"/>
+                <mkdir dir="${project.build.directory}/r8/dex"/>
+
+                <jar destfile="${project.build.directory}/r8/app-classes.jar"
+                    basedir="${project.build.outputDirectory}"/>
+
+                <path id="r8.program">
+                  <file file="${project.build.directory}/r8/app-classes.jar"/>
+                  <fileset dir="${project.build.directory}/deps">
+                    <include name="*.jar"/>
+                  </fileset>
+                </path>
+                <pathconvert property="r8.program.args" refid="r8.program" pathsep=" "/>
+
+                <exec executable="${java.home}/bin/java" failonerror="true">
+                  <arg value="-cp"/>
+                  <arg file="${project.build.directory}/tools/r8.jar"/>
+                  <arg value="com.android.tools.r8.R8"/>
+                  <arg value="--release"/>
+                  <arg value="--min-api"/>
+                  <arg value="${android.r8.minApi}"/>
+                  <arg value="--lib"/>
+                  <arg file="${android.jar}"/>
+                  <arg value="--pg-conf"/>
+                  <arg file="${android.proguard.rules}"/>
+                  <arg value="--output"/>
+                  <arg file="${project.build.directory}/r8/dex"/>
+                  <arg line="${r8.program.args}"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+
+          <execution>
+            <id>apk-package</id>
+            <phase>package</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <mkdir dir="${project.build.directory}/apk"/>
+                <copy file="${project.build.directory}/aapt2/base.apk"
+                    tofile="${project.build.directory}/apk/unsigned.apk"
+                    overwrite="true"/>
+                <zip destfile="${project.build.directory}/apk/unsigned.apk" update="true">
+                  <zipfileset dir="${project.build.directory}/r8/dex" includes="*.dex"/>
+                </zip>
+
+                <exec executable="${android.zipalign}" failonerror="true">
+                  <arg value="-f"/>
+                  <arg value="4"/> <!-- align -->
+                  <arg file="${project.build.directory}/apk/unsigned.apk"/>
+                  <arg file="${project.build.directory}/apk/aligned.apk"/>
+                </exec>
+
+                <exec executable="${java.home}/bin/java" failonerror="true">
+                  <arg value="-jar"/>
+                  <arg file="${android.apksigner.jar}"/>
+                  <arg value="sign"/>
+                  <arg value="--ks"/>
+                  <arg file="${android.signing.keystore}"/>
+                  <arg value="--ks-pass"/>
+                  <arg value="pass:${android.signing.storepass}"/>
+                  <arg value="--ks-key-alias"/>
+                  <arg value="${android.signing.alias}"/>
+                  <arg value="--key-pass"/>
+                  <arg value="pass:${android.signing.keypass}"/>
+                  <arg value="--in"/>
+                  <arg file="${project.build.directory}/apk/aligned.apk"/>
+                  <arg value="--out"/>
+                  <arg file="${apk.file}"/>
+                </exec>
+
+                <checksum file="${apk.file}" algorithm="SHA-256" fileext=".sha256"/>
+
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>add-aapt2-sources</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-sources/aapt2</source>
+              </sources>
+            </configuration>
+          </execution>
+          <execution>
+            <id>attach-apk</id>
+            <phase>package</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <artifacts>
+                <artifact>
+                  <file>${apk.file}</file>
+                  <type>apk</type>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <source>8</source>
+          <target>8</target>
+          <encoding>${project.build.sourceEncoding}</encoding>
+          <fork>true</fork>
+          <compilerArgs>
+            <arg>-bootclasspath</arg>
+            <arg>${android.jar}</arg>
+            <arg>-Xlint:-options</arg>
+          </compilerArgs>
+        </configuration>
+        <executions>
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <compilerArgs>
+                <arg>-bootclasspath</arg>
+                <arg>${android.jar}</arg>
+                <arg>-Xlint:-options</arg>
+              </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>sdk-linux-default</id>
+      <activation>
+        <os>
+          <family>unix</family>
+        </os>
+      </activation>
+      <properties>
+        <android.sdk.dir>${user.home}/Android/Sdk</android.sdk.dir>
+      </properties>
+    </profile>
+    <profile>
+      <id>sdk-macos-default</id>
+      <activation>
+        <os>
+          <family>mac</family>
+        </os>
+      </activation>
+      <properties>
+        <android.sdk.dir>${user.home}/Library/Android/sdk</android.sdk.dir>
+      </properties>
+    </profile>
+    <profile>
+      <id>sdk-windows-default</id>
+      <activation>
+        <os>
+          <family>windows</family>
+        </os>
+      </activation>
+      <properties>
+        <android.sdk.dir>${user.home}/AppData/Local/Android/Sdk</android.sdk.dir>
+      </properties>
+    </profile>
+    <profile>
+      <id>sdk-from-env</id>
+      <activation>
+        <property>
+          <name>env.ANDROID_HOME</name>
+        </property>
+      </activation>
+      <properties>
+        <android.sdk.dir>${env.ANDROID_HOME}</android.sdk.dir>
+      </properties>
+    </profile>
+    <profile>
+      <id>windows-executables</id>
+      <activation>
+        <os>
+          <family>windows</family>
+        </os>
+      </activation>
+      <properties>
+        <!-- Windows ならツールバイナリに .exe を付ける -->
+        <exe.suffix>.exe</exe.suffix>
+      </properties>
+    </profile>
+  </profiles>
+</project>

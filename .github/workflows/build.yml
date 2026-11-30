@@ -1,0 +1,59 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 21
+          cache: maven
+
+      - name: Set environments
+        run: |
+          name="$(sed -n 's:.*<artifactId>\(.*\)</artifactId>.*:\1:p' pom.xml | head -n 1)"
+          version="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' pom.xml | head -n 1)"
+          commit="$(echo ${{ github.sha }} | cut -c-7)"
+          {
+            echo "name=$name"
+            echo "version=$version"
+            echo "built=${name}-${version}"
+            echo "commit=$commit"
+            echo "artifact=${name}-${version}@${commit}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          mvn -B package \
+            -Dandroid.signing.keystore="keystore/android.jks" \
+            -Dandroid.signing.alias=android \
+            -Dandroid.signing.storepass=android \
+            -Dandroid.signing.keypass=android
+          cp "target/${built}.apk" "${artifact}.apk"
+
+      - name: Attest
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.artifact }}.apk
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: ${{ env.artifact }}.apk

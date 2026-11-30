@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -28,8 +29,8 @@ public class DanmakuView extends View {
     private static final int TICK_MS = 40;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Handler handler = new Handler();
-    private final ArrayList<Active> active = new ArrayList<Active>();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ArrayList<Active> active = new ArrayList<>();
     private ArrayList<Danmaku.Comment> comments;
     private PositionProvider provider;
     private View videoView; // comments must cover exactly this view's display rect

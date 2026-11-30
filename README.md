@@ -1,14 +1,19 @@
-# nico legacy
+# NicoLegacy
 
 古いAndroid端末でニコニコ動画を見るための非公式クライアントです。
 手元の古い端末で検索と再生がしたくて作りました。純 Java で書いていて、ネイティブライブラリは使っていません。
 
-## テスト環境
+> [!CAUTION]
+> ドワンゴ / ニコニコ公式とは無関係の個人プロジェクトです。  
+> ニコニコの非公式 API を使っています。  
+> 「[ニコニコ](https://www.j-platpat.inpit.go.jp/c1801/TR/JP-2007-123345/40/ja)」「[niconico](https://www.j-platpat.inpit.go.jp/c1801/TR/JP-2015-076123/40/ja)」などの名称は各権利者の商標です。
 
-Android 4.0.4 (API 15) の実機で動作確認しています。
-作りとしては Android 1.5 (API 3) から動くようにしていますが、1.5〜2.x 系は実機未確認です。
+## 動作環境
 
-## できること
+Android 4.0.4 (API 15) の実機で動作確認しています。  
+動作環境としては Android 1.5 (API 3) から動作する設計ですが、1.5〜2.x は実機動作未確認です。
+
+## 特徴
 
 - キーワード検索（関連順・新着順・再生数順など）
 - 動画情報の表示、ID や URL を直接開く
@@ -21,50 +26,59 @@ Android 4.0.4 (API 15) の実機で動作確認しています。
 
 ## ビルド方法
 
-Gradle は使っていません。`manual/build-manual.sh` が aapt2 → javac → R8 → 署名まで一気にやります。
-
-必要なもの:
-
-- Linux（bash と zip）
-- JDK 17 推奨（`-source 7` でコンパイルするので JDK 8〜21。22 以降は source 7 が無くなっていて使えません）
-- Android SDK の build-tools 34.0.0 と platform android-34（`ANDROID_HOME` が無ければ `~/Android/Sdk` を見ます）
-- 署名用の debug keystore（`~/.android/debug.keystore`、パスワードは Android 標準の `android`）
-
-keystore が無い場合はこれで作れます。
+Maven でビルドします。
 
 ```sh
-keytool -genkey -v -keystore ~/.android/debug.keystore \
-  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-  -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+mvn package
 ```
 
-Bouncy Castle の jar は `manual/libs/` に入れてあります。
+APK 本体と、その SHA-256 ハッシュ値が、`target/` 直下に生成されます。  
+`aapt2` -> `javac` -> `r8` -> `zipalign` -> 署名(`apksigner`) まで Maven が全て行います。
+
+必要なもの：
+
+- Maven 3.9.0 以降
+- JDK 11 以降
+- Android SDK の build-tools(`aapt2`, `zipalign`, `apksigner`) と platforms(`android.jar`)  
+  - 既定値  
+    build-tools: `36.1.0`  
+    platforms: `36.1`
+- 署名用の debug keystore（`~/.android/debug.keystore`）
+
+Android SDK は、環境変数の `ANDROID_HOME`、無ければ OS ごとの既定値（Windows は `%LocalAppData%\\Android\\Sdk`、macOS は `~/Library/Android/sdk`、Linux は `~/Android/Sdk`）を参照します。
+
+例：SDK情報をオーバーライドする場合
+```sh
+mvn package -Dandroid.sdk.dir=/path/to/sdk -Dandroid.sdk.buildTools=35.0.0 -Dandroid.sdk.api=35
+```
+
+規定のデバッグ用 keystore が無い場合は、下記のコマンドで作成できます。
 
 ```sh
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64   # 必要なら
-export ANDROID_HOME=$HOME/Android/Sdk                  # 必要なら
-bash manual/build-manual.sh
+keytool -genkey -v -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
 ```
 
-終わるとプロジェクト直下に `NicoLegacy-0.5-beta.apk` ができます。
+パッケージ名、minSdk / targetSdk、versionCode / versionName は、[`pom.xml`](pom.xml) のプロパティで定義しています。
+
+例：バージョン情報をオーバーライドする場合
+```sh
+mvn package -Dandroid.versionCode=18 -Dandroid.versionName=0.5.1-beta
+```
 
 ## 使用したライブラリ・コード
 
-- **Bouncy Castle**（bcprov / bctls / bcutil 1.70）— TLS の実装に使っています。ライセンスは `LICENSE-BouncyCastle.txt` を見てください
-- **comment-zouryou**（tanbatu、https://github.com/tanbatu/comment-zouryou）— コメント増量のページング実装（`Danmaku.java`）の基にしています。MIT License、Copyright (c) 2022 tanbatu。ライセンスは `LICENSE-comment-zouryou.txt` を見てください
-- **Mozilla CA bundle** — `app/src/main/assets/ca-roots.pem`（MPL 2.0）
-
-## お借りしたプロジェクト
-
-https://github.com/tanbatu/comment-zouryou
+- **Bouncy Castle**（bcprov / bctls / bcutil 1.70）  
+  TLS の実装に使っています。
+- **comment-zouryou**（tanbatu、https://github.com/tanbatu/comment-zouryou）  
+  コメント増量のページング実装（`Danmaku.java`）の基にしています。  
+  [MIT License: Copyright (c) 2022 tanbatu](https://github.com/tanbatu/comment-zouryou/blob/master/LICENSE)
+- **Mozilla CA bundle**  
+  [`app/src/main/assets/ca-roots.pem`](app/src/main/assets/ca-roots.pem)（MPL 2.0）
 
 ## 作者
 
-NtXp
+[**Ntxp85**](https://github.com/Ntxp85)
 
-このアプリは Muse のAIで作りました。
-コードのライセンスは MIT です（`LICENSE`）。
-
-## 注意
-
-ドワンゴ / ニコニコ公式とは無関係の個人プロジェクトです。ニコニコの非公式 API を使っています。「ニコニコ」「niconico」などの名称は各権利者の商標です。
+このアプリは [**Muse** from Meta](https://muse.ai/) で作られました。  
+プロジェクトのライセンスは [**MIT**](LICENSE) です。  
+その他、[コントリビューションに依存](https://github.com/Ntxp85/nico_legacy/pulls?q=is%3Apr+state%3Aclosed+state%3Amerged)します。
