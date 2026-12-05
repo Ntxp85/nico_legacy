@@ -6,13 +6,13 @@
 
   <groupId>com.xp.nicoics</groupId>
   <artifactId>NicoLegacy</artifactId>
-  <version>0.5-beta</version>
+  <version>1.0.0</version>
   <!-- versionCode は、properties.android.versionCode -->
 
   <packaging>jar</packaging>
 
   <name>${project.artifactId}</name>
-  <description>Unofficial niconico client for Android 1.5+</description>
+  <description>Unofficial niconico client for Android 3.0+</description>
 
   <repositories>
     <repository>
@@ -32,7 +32,7 @@
     <android.targetSdk>15</android.targetSdk>
 
     <!-- versionCode -->
-    <android.versionCode>17</android.versionCode>
+    <android.versionCode>1</android.versionCode>
 
     <maven.compiler.source>8</maven.compiler.source>
     <maven.compiler.target>8</maven.compiler.target>
