@@ -1,17 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="10dp">
-        <ImageView android:id="@+id/thumb" android:layout_width="match_parent" android:layout_height="200dp"
-            android:scaleType="fitCenter" android:background="#222222" />
-        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="17sp" android:paddingTop="8dp" />
-        <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="12sp" android:textColor="#555555" android:paddingTop="4dp" />
-        <TextView android:id="@+id/desc" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="13sp" android:paddingTop="8dp" />
-        <Button android:id="@+id/watch" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="▶ アプリで再生" android:layout_marginTop="12dp" />
-    </LinearLayout>
-</ScrollView>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="@dimen/space_10">
+
+    <ImageView
+        android:id="@+id/thumb"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/detail_thumb_height"
+        android:scaleType="fitCenter" />
+
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/space_8"
+        android:textSize="@dimen/text_title" />
+
+    <TextView
+        android:id="@+id/meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/space_4"
+        android:textColor="@color/meta_text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/tags"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/space_6"
+        android:textColor="@color/meta_text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/space_10"
+        android:paddingBottom="@dimen/space_2"
+        android:text="@string/detail_description_label"
+        android:textColor="@color/meta_text_dim"
+        android:textSize="@dimen/text_small" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/desc_pane"
+        android:padding="@dimen/space_8"
+        android:scrollbarStyle="insideInset">
+
+        <TextView
+            android:id="@+id/desc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/desc_text"
+            android:textSize="@dimen/text_body" />
+
+    </ScrollView>
+
+    <Button
+        android:id="@+id/watch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_6"
+        android:enabled="false"
+        android:text="@string/action_play_in_app" />
+
+</LinearLayout>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="player_background">#000000</color>
+    <color name="player_overlay">#88000000</color>
+    <color name="player_overlay_text">#FFFFFF</color>
+
+    <color name="thumb_placeholder">#222222</color>
+    <color name="meta_text">#555555</color>
+    <color name="meta_text_dim">#666666</color>
+
+    <color name="desc_pane">#2B2B2B</color>
+    <color name="desc_text">#E8E8E8</color>
+</resources>

@@ -1,70 +1,100 @@
-# nico legacy
+# <img src="app/src/main/res/drawable/ic_launcher.png" height="32" href="#" alt="icon"> Nico Legacy
 
 古いAndroid端末でニコニコ動画を見るための非公式クライアントです。
-手元の古い端末で検索と再生がしたくて作りました。純 Java で書いていて、ネイティブライブラリは使っていません。
 
-## テスト環境
+> [!CAUTION]
+> ドワンゴ / ニコニコ公式とは無関係の個人プロジェクトです。  
+> ニコニコの非公式 API を使っています。  
+> 「[ニコニコ](https://www.j-platpat.inpit.go.jp/c1801/TR/JP-2007-123345/40/ja)」「[niconico](https://www.j-platpat.inpit.go.jp/c1801/TR/JP-2015-076123/40/ja)」などの名称は各権利者の商標です。
 
-Android 4.0.4 (API 15) の実機で動作確認しています。
-作りとしては Android 1.5 (API 3) から動くようにしていますが、1.5〜2.x 系は実機未確認です。
+## 動作環境
 
-## できること
+対象レベルは Android 4.0.4 (API 15) で、実機で動作確認しています。  
+最低レベルは Android 3.0 (API 11) ですが、動作未確認です。
+
+## 特徴
 
 - キーワード検索（関連順・新着順・再生数順など）
-- 動画情報の表示、ID や URL を直接開く
-- アプリ内再生（配信が暗号化されているので、アプリ内で復号して MPEG-TS に変換し、標準プレイヤーで再生しています）
+- 動画情報の表示
+- ビデオ ID を直接開く
+- アプリ内再生  
+  配信が暗号化されているので、アプリ内で復号して MPEG-TS に変換し、標準プレイヤーで再生しています
 - コメントの弾幕表示（色・サイズ・ue / shita 対応）
-- コメント増量（公式プレイヤーが読み込まない過去コメントを表示します。要ログイン）
-- ログイン（パスワードではなく、ブラウザのセッションを取り込む方式です）
+- コメント増量（要ログイン）
+- ログイン（セッショントークン使用）
 - 全画面再生、ダブルタップで 10 秒戻し / 10 秒送り
-- TLS 1.2 / 1.3 対応（Bouncy Castle を内蔵しているので、古い端末でも今のサーバーに繋がります）
+
+## トークンの取得方法
+
+PC 版 Google Chrome の場合の例です。
+
+1. <https://www.nicovideo.jp> へログイン
+2. F12キー等で「DevTools（デベロッパー ツール）」を開く
+3. 「アプリケーション」を選択
+4. 「ストレージ」項の「Cookie」>「<https://www.nicovideo.jp>」を選択
+5. 「名前」が「**user_session**」の列を選択し、「Cookie Value」をコピー
+
+## トークンの設定方法
+
+1. アプリを起動
+2. 右上のメニューから「アカウント設定」
+3. 貼り付けて「保存」
 
 ## ビルド方法
 
-Gradle は使っていません。`manual/build-manual.sh` が aapt2 → javac → R8 → 署名まで一気にやります。
-
-必要なもの:
-
-- Linux（bash と zip）
-- JDK 17 推奨（`-source 7` でコンパイルするので JDK 8〜21。22 以降は source 7 が無くなっていて使えません）
-- Android SDK の build-tools 34.0.0 と platform android-34（`ANDROID_HOME` が無ければ `~/Android/Sdk` を見ます）
-- 署名用の debug keystore（`~/.android/debug.keystore`、パスワードは Android 標準の `android`）
-
-keystore が無い場合はこれで作れます。
+Maven でビルドします。
 
 ```sh
-keytool -genkey -v -keystore ~/.android/debug.keystore \
-  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-  -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+mvn package
 ```
 
-Bouncy Castle の jar は `manual/libs/` に入れてあります。
+APK 本体と、その SHA-256 ハッシュ値が、`target/` 直下に生成されます。  
+`aapt2` -> `javac` -> `r8` -> `zipalign` -> 署名(`apksigner`) まで Maven が全て行います。
+
+必要なもの：
+
+- Maven 3.9.0 以降
+- JDK 11 以降
+- Android SDK の build-tools(`aapt2`, `zipalign`, `apksigner`) と platforms(`android.jar`)  
+  - 既定値  
+    build-tools: `36.1.0`  
+    platforms: `36.1`
+- 署名用の debug keystore（`~/.android/debug.keystore`）
+
+Android SDK は、環境変数の `ANDROID_HOME`、無ければ OS ごとの既定値（Windows は `%LocalAppData%\\Android\\Sdk`、macOS は `~/Library/Android/sdk`、Linux は `~/Android/Sdk`）を参照します。
+
+例：SDK情報をオーバーライドする場合
+```sh
+mvn package -Dandroid.sdk.dir=/path/to/sdk -Dandroid.sdk.buildTools=35.0.0 -Dandroid.sdk.api=35
+```
+
+testkey で署名する場合は、次のコマンドでビルドしてください。
 
 ```sh
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64   # 必要なら
-export ANDROID_HOME=$HOME/Android/Sdk                  # 必要なら
-bash manual/build-manual.sh
+mvn package -Dandroid.signing.keystore="keystore/android.jks" -Dandroid.signing.alias=android -Dandroid.signing.storepass=android -Dandroid.signing.keypass=android
 ```
 
-終わるとプロジェクト直下に `NicoLegacy-0.5-beta.apk` ができます。
+パッケージ名、minSdk / targetSdk、versionCode / versionName は、[`pom.xml`](pom.xml) のプロパティで定義しています。
+
+例：バージョン情報をオーバーライドする場合
+```sh
+mvn package -Dandroid.versionCode=18 -Dandroid.versionName=0.5.1-beta
+```
 
 ## 使用したライブラリ・コード
 
-- **Bouncy Castle**（bcprov / bctls / bcutil 1.70）— TLS の実装に使っています。ライセンスは `LICENSE-BouncyCastle.txt` を見てください
-- **comment-zouryou**（tanbatu、https://github.com/tanbatu/comment-zouryou）— コメント増量のページング実装（`Danmaku.java`）の基にしています。MIT License、Copyright (c) 2022 tanbatu。ライセンスは `LICENSE-comment-zouryou.txt` を見てください
-- **Mozilla CA bundle** — `app/src/main/assets/ca-roots.pem`（MPL 2.0）
-
-## お借りしたプロジェクト
-
-https://github.com/tanbatu/comment-zouryou
+- [**Bouncy Castle**](https://github.com/bcgit/bc-java/tree/r1rv70)  
+  TLS の実装に使用
+- [**comment-zouryou**](https://github.com/tanbatu/comment-zouryou)  
+  コメント増量のページング実装（[`Danmaku.java`](app/src/main/java/com/xp/nicoics/Danmaku.java)）の基盤  
+  [MIT License: Copyright (c) 2022 tanbatu](https://github.com/tanbatu/comment-zouryou/blob/master/LICENSE)
+- [**Extract CA Certs from Mozilla**](https://curl.se/docs/caextract.html)  
+  [`app/src/main/assets/cacert.pem`](app/src/main/assets/cacert.pem)（MPL 2.0）
 
 ## 作者
 
-NtXp
+[**Ntxp**](https://github.com/Ntxp85)
 
-このアプリは Muse のAIで作りました。
-コードのライセンスは MIT です（`LICENSE`）。
-
-## 注意
-
-ドワンゴ / ニコニコ公式とは無関係の個人プロジェクトです。ニコニコの非公式 API を使っています。「ニコニコ」「niconico」などの名称は各権利者の商標です。
+このアプリは [**Muse** from Meta](https://muse.ai/) 及び [**DeepSeek**](https://www.deepseek.com/) によって制作されました。  
+プロジェクトのライセンスは [**MIT**](LICENSE) です。  
+その他、[コントリビューションに依存](https://github.com/Ntxp85/nico_legacy/pulls?q=is%3Apr+state%3Aclosed+state%3Amerged)します。

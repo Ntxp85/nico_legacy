@@ -1,5 +1,3 @@
 -keep class com.xp.nicoics.** { *; }
--keep class PipeTest { *; }
--keep class PipeTest$** { *; }
 -keepnames class org.bouncycastle.** { *; }
 -dontwarn **

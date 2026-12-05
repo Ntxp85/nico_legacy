@@ -2,10 +2,10 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@color/player_background">
 
-    <VideoView
-        android:id="@+id/video_view"
+    <FrameLayout
+        android:id="@+id/video_host"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="center" />
@@ -16,78 +16,116 @@
         android:layout_height="match_parent" />
 
     <TextView
-        android:id="@+id/player_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:background="#88000000"
-        android:padding="8dp"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:maxLines="5"
-        android:ellipsize="end"
-        android:text="準備中…" />
-
-    <TextView
         android:id="@+id/seek_back_indicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="left|center_vertical"
-        android:layout_marginLeft="24dp"
-        android:background="#88000000"
-        android:padding="10dp"
-        android:textColor="#FFFFFF"
-        android:textSize="18sp"
+        android:layout_marginLeft="@dimen/space_24"
+        android:background="@color/player_overlay"
+        android:padding="@dimen/space_10"
+        android:textColor="@color/player_overlay_text"
+        android:textSize="@dimen/text_large"
         android:visibility="gone"
-        android:text="◀◀ 10秒" />
+        android:text="@string/seek_back_indicator" />
 
     <TextView
         android:id="@+id/seek_fwd_indicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="right|center_vertical"
-        android:layout_marginRight="24dp"
-        android:background="#88000000"
-        android:padding="10dp"
-        android:textColor="#FFFFFF"
-        android:textSize="18sp"
+        android:layout_marginRight="@dimen/space_24"
+        android:background="@color/player_overlay"
+        android:padding="@dimen/space_10"
+        android:textColor="@color/player_overlay_text"
+        android:textSize="@dimen/text_large"
         android:visibility="gone"
-        android:text="10秒 ▶▶" />
+        android:text="@string/seek_forward_indicator" />
 
     <LinearLayout
-        android:id="@+id/player_bottom_bar"
+        android:id="@+id/controls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="horizontal"
-        android:paddingRight="104dp">
+        android:background="@color/player_overlay"
+        android:orientation="vertical"
+        android:padding="@dimen/space_8"
+        android:visibility="gone">
 
-        <Button
-            android:id="@+id/danmaku_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="弾幕ON" />
+        <SeekBar
+            android:id="@+id/seek_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
-        <Button
-            android:id="@+id/boost_button"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="増量:標準" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/file_play_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:enabled="false"
-            android:text="ファイル再生 (完了後)" />
+            <TextView
+                android:id="@+id/position_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="96dp"
+                android:textColor="@color/player_overlay_text"
+                android:textSize="@dimen/text_small" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/rewind_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@null"
+                android:contentDescription="@string/player_rewind"
+                android:padding="@dimen/space_8"
+                android:src="@drawable/ic_replay_10" />
+
+            <ImageButton
+                android:id="@+id/play_pause_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@null"
+                android:contentDescription="@string/player_pause"
+                android:padding="@dimen/space_8"
+                android:src="@drawable/ic_pause_circle" />
+
+            <ImageButton
+                android:id="@+id/forward_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@null"
+                android:contentDescription="@string/player_forward"
+                android:padding="@dimen/space_8"
+                android:src="@drawable/ic_forward_10" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/back_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@null"
+                android:contentDescription="@string/player_back"
+                android:padding="@dimen/space_8"
+                android:src="@drawable/ic_keyboard_return" />
+
+            <ImageButton
+                android:id="@+id/mode_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@null"
+                android:contentDescription="@string/mode_standard"
+                android:padding="@dimen/space_8"
+                android:src="@drawable/ic_mode_comment" />
+        </LinearLayout>
+
     </LinearLayout>
 
-    <Button
-        android:id="@+id/fullscreen_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|right"
-        android:layout_margin="8dp"
-        android:text="大画面" />
 </FrameLayout>
