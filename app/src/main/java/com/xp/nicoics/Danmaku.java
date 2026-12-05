@@ -39,6 +39,35 @@ public class Danmaku {
         public int pos; // 0 = scroll (naka), 1 = ue, 2 = shita
         public int color; // ARGB
         public float scale; // 1.0 = medium
+        /** Comment art (コメント職人): multi-line / space-aligned /
+         *  box-drawing text. Drawn monospaced with its lines and
+         *  leading spaces intact, instead of the proportional
+         *  single-line path that collapses it. */
+        public boolean art;
+        /** body split into lines (always at least one entry). */
+        public String[] lines;
+    }
+
+    /** Characters typical of comment art: full-width space, box
+     *  drawing, blocks and shading. */
+    private static final String ART_CHARS =
+            "　─━│┃┄┅┆┇┈┉┊┋┌┍┎┏┐┑┒┓└┕┖┗┘┙┚┛"
+            + "├┝┞┟┠┡┢┣┤┥┦┧┨┩┪┫┬┭┮┯┰┱┲┳┴┵┶┷┸┹┺┻"
+            + "┼┽┾┿╀╁╂╃╄╅╆╇╈╉╊╋╌╍╎╏═║╒╓╔╕╖╗╘╙╚╛╜╝"
+            + "╞╟╠╡╢╣╤╥╦╧╨╩╪╫╬╭╮╯╰╱╲╳"
+            + "█▉▊▋▌▍▎▏▐▓▒░■□▢▣▤▥▦▧▨▩▪▫▬▭▮▯▰▱"
+            + "▲△▼▽◆◇◈◐◑◒◓◔◕◢◣◤◥";
+
+    /** Art heuristic: a newline, a run of 3+ spaces (half- or
+     *  full-width), or any box/block character. */
+    public static boolean isArt(String body) {
+        if (body == null) return false;
+        if (body.indexOf('\n') >= 0) return true;
+        if (body.contains("   ") || body.contains("　　　")) return true;
+        for (int i = 0; i < body.length(); i++) {
+            if (ART_CHARS.indexOf(body.charAt(i)) >= 0) return true;
+        }
+        return false;
     }
 
     public interface Progress {
@@ -257,12 +286,29 @@ public class Danmaku {
     private static Comment parseComment(JSONObject c) {
         // NG-score filter (same idea as the official client's filter)
         if (c.optInt("score", 0) <= -10000) return null;
-        String body = c.optString("body", "").replace('\n', ' ').trim();
-        if (body.length() == 0) return null;
-        if (body.length() > 100) body = body.substring(0, 100);
+        // Keep newlines and leading spaces: comment art is aligned
+        // with them, and the old replace('\n',' ') + trim() destroyed
+        // it. Only an all-whitespace body is dropped (as before).
+        String raw = c.optString("body", "")
+                .replace("\r\n", "\n").replace('\r', '\n');
+        if (raw.trim().length() == 0) return null;
+        boolean art = isArt(raw);
+        // Normal comments keep the old 100-char cap (measured on the
+        // visible text); art gets room for its lines, capped by lines.
+        String body = raw;
+        int cap = art ? 1000 : 100;
+        if (body.length() > cap) body = body.substring(0, cap);
+        String[] lines = body.split("\n", -1);
+        if (lines.length > 16) {
+            String[] t = new String[16];
+            System.arraycopy(lines, 0, t, 0, 16);
+            lines = t;
+        }
         Comment dc = new Comment();
         dc.vposMs = c.optInt("vposMs", 0);
         dc.body = body;
+        dc.art = art;
+        dc.lines = lines;
         dc.pos = 0;
         dc.color = 0xFFFFFFFF;
         dc.scale = 1.0f;

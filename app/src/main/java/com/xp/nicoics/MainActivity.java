@@ -1,7 +1,9 @@
 package com.xp.nicoics;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.AsyncTask;
@@ -27,7 +29,6 @@ public class MainActivity extends Activity {
     private EditText queryEdit;
     private Spinner sortSpinner;
     private CheckBox tagModeBox;
-    private static final String[] SORT_LABELS = {"関連順", "新着順", "再生数順", "コメント数順", "マイリスト数順"};
     private static final String[] SORT_KEYS = {"-_score", "-startTime", "-viewCounter", "-commentCounter", "-mylistCounter"};
     private ArrayList<JSONObject> items = new ArrayList<JSONObject>();
     private VideoAdapter adapter;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        Lang.apply(this);
         setContentView(R.layout.main);
         Net.init(this);
         status = (TextView) findViewById(R.id.status);
@@ -42,7 +44,8 @@ public class MainActivity extends Activity {
         sortSpinner = (Spinner) findViewById(R.id.sort_spinner);
         tagModeBox = (CheckBox) findViewById(R.id.tag_mode);
         ArrayAdapter<String> sortAdapter = new ArrayAdapter<String>(this,
-                android.R.layout.simple_spinner_item, SORT_LABELS);
+                android.R.layout.simple_spinner_item,
+                getResources().getStringArray(R.array.sort_labels));
         sortAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         sortSpinner.setAdapter(sortAdapter);
         ListView list = (ListView) findViewById(R.id.list);
@@ -93,11 +96,44 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        ((Button) findViewById(R.id.lang_button)).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showLanguagePicker(); }
+        });
+        refreshLangLabel();
         refreshLoginLabel();
+    }
+
+    /** Language picker: first entry follows the device locale, the rest
+     *  are fixed self-names. Saving restarts this activity so the new
+     *  locale applies to the whole UI (other activities apply it in
+     *  their own onCreate via Lang.apply). */
+    private void showLanguagePicker() {
+        final String[] items = new String[Lang.CODES.length];
+        items[0] = getString(R.string.lang_system);
+        for (int i = 1; i < Lang.CODES.length; i++) items[i] = Lang.NAMES[i];
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.language))
+            .setItems(items, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    Lang.save(MainActivity.this, Lang.CODES[which]);
+                    Intent i = new Intent(MainActivity.this, MainActivity.class);
+                    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(i);
+                    finish();
+                }
+            })
+            .show();
+    }
+
+    private void refreshLangLabel() {
+        Button b = (Button) findViewById(R.id.lang_button);
+        if (b == null) return;
+        b.setText(getString(R.string.language) + ": " + Lang.displayName(this, Lang.load(this)));
     }
 
     @Override protected void onResume() {
         super.onResume();
+        refreshLangLabel();
         refreshLoginLabel();
     }
 
@@ -105,7 +141,7 @@ public class MainActivity extends Activity {
         Button b = (Button) findViewById(R.id.login);
         if (b == null) return;
         boolean in = GuestHttps.hasCookie("user_session");
-        b.setText(in ? "ログアウト" : "ログイン");
+        b.setText(getString(in ? R.string.logout : R.string.login));
         TextView ls = (TextView) findViewById(R.id.login_status);
         if (ls != null) ls.setText(in ? "ログイン中 (限定動画も再生可)" : "ゲストモード (通常動画は再生可)");
     }

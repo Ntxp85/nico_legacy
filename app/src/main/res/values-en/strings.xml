@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_title">Niconico for Android 4.0.4 (unofficial remake)</string>
+    <string name="main_subtitle">Standalone mode (guest API, built-in TLS 1.2)</string>
+    <string name="search_hint">Search words</string>
+    <string name="search">Search</string>
+    <string name="ranking">Weekly ranking</string>
+    <string name="id_hint">Video ID / URL (sm12345678)</string>
+    <string name="id_open">Open by ID</string>
+    <string name="guest_mode">Guest mode</string>
+    <string name="login">Log in</string>
+    <string name="logout">Log out</string>
+    <string name="tag_exact">Exact tag match</string>
+
+    <string-array name="sort_labels">
+        <item>Relevance</item>
+        <item>Newest</item>
+        <item>Most views</item>
+        <item>Most comments</item>
+        <item>Most mylists</item>
+    </string-array>
+
+    <string name="watch_play">▶ Play in app</string>
+
+    <string name="login_title">Niconico log in</string>
+    <string name="login_explain">Password login from the app is no longer possible because of the authentication on the Niconico side (Cloudflare Turnstile). Instead, import a session from a browser where you are logged in.\n\nSteps:\n1) Log in to www.nicovideo.jp in a PC browser\n2) Developer tools (F12) - Application - Cookies: copy the value of user_session\n3) Paste it below and press Import</string>
+    <string name="login_hint">user_session value (the form user_session=... also works)</string>
+    <string name="login_import">Import</string>
+    <string name="login_note">* Needed for premium / channel-member videos and for comment boost (fetching past logs). Normal videos play without login (guest). The session is stored only on this device (app-private storage). You can log out from the main screen.</string>
+
+    <string name="preparing">Preparing…</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="fullscreen_exit">Back</string>
+    <string name="close">Close</string>
+    <string name="danmaku_label">Danmaku</string>
+    <string name="danmaku_on">Danmaku ON</string>
+    <string name="danmaku_off">Danmaku OFF</string>
+    <string name="quality_auto_label">Quality: Auto</string>
+    <string name="boost_standard">Boost: std</string>
+    <string name="boost_3">Boost: +3p</string>
+    <string name="boost_6">Boost: +6p</string>
+    <string name="boost_10">Boost: +10p</string>
+    <string name="boost_max">Boost: max</string>
+    <string name="file_play">Play file (after download)</string>
+    <string name="ff_play">FF play (test)</string>
+    <string name="seek_back">◀◀ 10s</string>
+    <string name="seek_fwd">10s ▶▶</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System default</string>
+</resources>

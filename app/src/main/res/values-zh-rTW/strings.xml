@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_title">Niconico 動画 for Android 4.0.4 (非官方重製)</string>
+    <string name="main_subtitle">單機模式 (訪客 API・內建 TLS 1.2)</string>
+    <string name="search_hint">搜尋關鍵字</string>
+    <string name="search">搜尋</string>
+    <string name="ranking">每週排行榜</string>
+    <string name="id_hint">影片 ID・URL (sm12345678)</string>
+    <string name="id_open">以 ID 開啟</string>
+    <string name="guest_mode">訪客模式</string>
+    <string name="login">登入</string>
+    <string name="logout">登出</string>
+    <string name="tag_exact">標籤完全一致</string>
+
+    <string-array name="sort_labels">
+        <item>相關順序</item>
+        <item>最新順序</item>
+        <item>播放數順序</item>
+        <item>留言數順序</item>
+        <item>收藏數順序</item>
+    </string-array>
+
+    <string name="watch_play">▶ 在應用程式中播放</string>
+
+    <string name="login_title">Niconico 登入</string>
+    <string name="login_explain">由於 Niconico 方面的驗證 (Cloudflare Turnstile)，已無法從應用程式以密碼登入。請改為匯入瀏覽器中已登入的工作階段。\n\n步驟:\n1) 在電腦瀏覽器登入 www.nicovideo.jp\n2) 開發者工具 (F12) → 應用程式 → Cookie，複製 user_session 的值\n3) 貼到下方並按下「匯入」</string>
+    <string name="login_hint">user_session 的值 (user_session=... 的形式也可以)</string>
+    <string name="login_import">匯入</string>
+    <string name="login_note">※ 播放 Premium・頻道會員限定影片，以及留言增量 (取得過去紀錄) 時需要登入。一般影片不登入 (訪客) 也可以播放。工作階段資訊只儲存在裝置內 (應用程式專用區域)。可從主畫面登出。</string>
+
+    <string name="preparing">準備中…</string>
+    <string name="pause">暫停</string>
+    <string name="play">播放</string>
+    <string name="fullscreen">全螢幕</string>
+    <string name="fullscreen_exit">返回</string>
+    <string name="close">關閉</string>
+    <string name="danmaku_label">彈幕</string>
+    <string name="danmaku_on">彈幕ON</string>
+    <string name="danmaku_off">彈幕OFF</string>
+    <string name="quality_auto_label">畫質:自動</string>
+    <string name="boost_standard">增量:標準</string>
+    <string name="boost_3">增量:+3頁</string>
+    <string name="boost_6">增量:+6頁</string>
+    <string name="boost_10">增量:+10頁</string>
+    <string name="boost_max">增量:最大</string>
+    <string name="file_play">檔案播放 (完成後)</string>
+    <string name="ff_play">FF播放(試驗)</string>
+    <string name="seek_back">◀◀ 10秒</string>
+    <string name="seek_fwd">10秒 ▶▶</string>
+    <string name="language">語言</string>
+    <string name="lang_system">跟隨系統</string>
+</resources>

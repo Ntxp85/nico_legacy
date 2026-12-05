@@ -5,14 +5,14 @@ import java.security.*;
 import java.security.cert.X509Certificate;
 import java.util.Date;
 import java.util.zip.GZIPOutputStream;
-import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
-import org.bouncycastle.crypto.util.PrivateKeyFactory;
-import org.bouncycastle.tls.*;
-import org.bouncycastle.tls.crypto.TlsCryptoParameters;
-import org.bouncycastle.tls.crypto.impl.bc.BcDefaultTlsCredentialedSigner;
-import org.bouncycastle.tls.crypto.impl.bc.BcTlsCertificate;
-import org.bouncycastle.tls.crypto.impl.bc.BcTlsCrypto;
-import org.bouncycastle.x509.X509V3CertificateGenerator;
+import com.xp.nicoics.bc.crypto.params.AsymmetricKeyParameter;
+import com.xp.nicoics.bc.crypto.util.PrivateKeyFactory;
+import com.xp.nicoics.bc.tls.*;
+import com.xp.nicoics.bc.tls.crypto.TlsCryptoParameters;
+import com.xp.nicoics.bc.tls.crypto.impl.bc.BcDefaultTlsCredentialedSigner;
+import com.xp.nicoics.bc.tls.crypto.impl.bc.BcTlsCertificate;
+import com.xp.nicoics.bc.tls.crypto.impl.bc.BcTlsCrypto;
+import com.xp.nicoics.bc.x509.X509V3CertificateGenerator;
 
 /** Offline protocol test: GuestHttps's real client code handshakes with a
  *  BouncyCastle TLS server over in-memory pipes (this sandbox blocks JVM
@@ -20,7 +20,7 @@ import org.bouncycastle.x509.X509V3CertificateGenerator;
  *  chunked+gzip - through the encrypted record layer. */
 public class PipeTest {
     static BcTlsCrypto crypto = new BcTlsCrypto(new SecureRandom());
-    static org.bouncycastle.tls.Certificate serverCertChain;
+    static com.xp.nicoics.bc.tls.Certificate serverCertChain;
     static AsymmetricKeyParameter serverKey;
 
     public static void main(String[] args) throws Exception {
@@ -171,8 +171,8 @@ public class PipeTest {
         // classes must not mix with the signed bcprov jar in JCE land.
         byte[] certDer = readFile("/tmp/server-cert.der");
         byte[] keyDer = readFile("/tmp/server-key.der");
-        serverCertChain = new org.bouncycastle.tls.Certificate(
-                new org.bouncycastle.tls.crypto.TlsCertificate[]{ new BcTlsCertificate(crypto, certDer) });
+        serverCertChain = new com.xp.nicoics.bc.tls.Certificate(
+                new com.xp.nicoics.bc.tls.crypto.TlsCertificate[]{ new BcTlsCertificate(crypto, certDer) });
         serverKey = PrivateKeyFactory.createKey(keyDer);
         System.out.println("[setup] pre-generated RSA cert loaded");
     }

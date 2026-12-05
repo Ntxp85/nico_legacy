@@ -1,27 +1,37 @@
 # NicoICS v0.2 R8 rules: shrink BouncyCastle down to the TLS-client path.
--keep class com.xp.nicoics.** { *; }
+-keep class com.xp.nicoics.* { *; }
 # Shrink unused BC classes away, but never rename BC classes: parts of BC
 # resolve implementations by class name, and stable names keep the dex auditable.
--keepnames class org.bouncycastle.** { *; }
+-keepnames class com.xp.nicoics.bc.** { *; }
+# The JCA provider's service engines are registered by class-name strings
+# inside BouncyCastleProvider, so R8 sees no code references to them and
+# would shrink them all away (the provider then reports "implementation
+# not found" for CertificateFactory/CertPathValidator/Signature). Keep the
+# provider implementation trees outright: AndroidTrust validates chains
+# through this provider because Android 2.1 has no ECDSA Signature.
+-keep class com.xp.nicoics.bc.jce.provider.** { *; }
+-keep class com.xp.nicoics.bc.jcajce.** { *; }
+-keep class com.xp.nicoics.bc.x509.** { *; }
+-keep class com.xp.nicoics.bc.cert.** { *; }
 -dontwarn java.awt.**
 -dontwarn javax.smartcardio.**
 -dontwarn sun.**
--dontwarn org.bouncycastle.jce.provider.**
--dontwarn org.bouncycastle.openssl.**
--dontwarn org.bouncycastle.pkcs.**
--dontwarn org.bouncycastle.cms.**
--dontwarn org.bouncycastle.tsp.**
--dontwarn org.bouncycastle.cert.**
--dontwarn org.bouncycastle.pkix.**
--dontwarn org.bouncycastle.eac.**
--dontwarn org.bouncycastle.dvcs.**
--dontwarn org.bouncycastle.mime.**
--dontwarn org.bouncycastle.pqc.**
--dontwarn org.bouncycastle.oer.**
--dontwarn org.bouncycastle.util.test.**
--dontwarn org.bouncycastle.x509.**
--dontwarn org.bouncycastle.jcajce.**
--dontwarn org.bouncycastle.jsse.**
--dontwarn org.bouncycastle.mail.**
--dontwarn org.bouncycastle.operator.**
--dontwarn org.bouncycastle.asn1.pkcs.**
+-dontwarn com.xp.nicoics.bc.jce.provider.**
+-dontwarn com.xp.nicoics.bc.openssl.**
+-dontwarn com.xp.nicoics.bc.pkcs.**
+-dontwarn com.xp.nicoics.bc.cms.**
+-dontwarn com.xp.nicoics.bc.tsp.**
+-dontwarn com.xp.nicoics.bc.cert.**
+-dontwarn com.xp.nicoics.bc.pkix.**
+-dontwarn com.xp.nicoics.bc.eac.**
+-dontwarn com.xp.nicoics.bc.dvcs.**
+-dontwarn com.xp.nicoics.bc.mime.**
+-dontwarn com.xp.nicoics.bc.pqc.**
+-dontwarn com.xp.nicoics.bc.oer.**
+-dontwarn com.xp.nicoics.bc.util.test.**
+-dontwarn com.xp.nicoics.bc.x509.**
+-dontwarn com.xp.nicoics.bc.jcajce.**
+-dontwarn com.xp.nicoics.bc.jsse.**
+-dontwarn com.xp.nicoics.bc.mail.**
+-dontwarn com.xp.nicoics.bc.operator.**
+-dontwarn com.xp.nicoics.bc.asn1.pkcs.**

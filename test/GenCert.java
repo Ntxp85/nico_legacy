@@ -3,12 +3,12 @@ import java.math.BigInteger;
 import java.security.*;
 import java.security.cert.X509Certificate;
 import java.util.Date;
-import org.bouncycastle.x509.X509V3CertificateGenerator;
+import com.xp.nicoics.bc.x509.X509V3CertificateGenerator;
 
 /** One-off: writes /tmp/server-key.der (PKCS8) and /tmp/server-cert.der. */
 public class GenCert {
     public static void main(String[] args) throws Exception {
-        Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
+        Security.addProvider(new com.xp.nicoics.bc.jce.provider.BouncyCastleProvider());
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
         kpg.initialize(2048);
         KeyPair kp = kpg.generateKeyPair();

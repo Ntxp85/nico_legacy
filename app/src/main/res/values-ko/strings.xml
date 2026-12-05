@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_title">니코니코 동영상 for Android 4.0.4 (비공식 리메이크)</string>
+    <string name="main_subtitle">단독 모드 (게스트 API・TLS 1.2 내장)</string>
+    <string name="search_hint">검색어</string>
+    <string name="search">검색</string>
+    <string name="ranking">주간 랭킹</string>
+    <string name="id_hint">동영상 ID・URL (sm12345678)</string>
+    <string name="id_open">ID로 열기</string>
+    <string name="guest_mode">게스트 모드</string>
+    <string name="login">로그인</string>
+    <string name="logout">로그아웃</string>
+    <string name="tag_exact">태그 완전 일치</string>
+
+    <string-array name="sort_labels">
+        <item>관련순</item>
+        <item>최신순</item>
+        <item>재생수순</item>
+        <item>댓글수순</item>
+        <item>마이리스트수순</item>
+    </string-array>
+
+    <string name="watch_play">▶ 앱에서 재생</string>
+
+    <string name="login_title">니코니코 로그인</string>
+    <string name="login_explain">비밀번호 로그인은 니코니코 측 인증 (Cloudflare Turnstile) 때문에 앱에서는 할 수 없게 되었습니다. 대신 브라우저에서 로그인한 세션을 가져옵니다.\n\n순서:\n1) PC 브라우저에서 www.nicovideo.jp 에 로그인\n2) 개발자 도구 (F12) → 애플리케이션 → 쿠키에서 user_session 값을 복사\n3) 아래에 붙여넣고 「가져오기」를 누르기</string>
+    <string name="login_hint">user_session 값 (user_session=... 형식도 가능)</string>
+    <string name="login_import">가져오기</string>
+    <string name="login_note">※ 프리미엄・채널 회원 한정 동영상 재생과 댓글 증량 (과거 로그 가져오기) 에 필요합니다. 일반 동영상은 로그인 없이 (게스트) 재생할 수 있습니다. 세션 정보는 단말 안 (앱 전용 영역) 에만 저장됩니다. 로그아웃은 메인 화면에서 할 수 있습니다.</string>
+
+    <string name="preparing">준비 중…</string>
+    <string name="pause">일시정지</string>
+    <string name="play">재생</string>
+    <string name="fullscreen">전체화면</string>
+    <string name="fullscreen_exit">돌아가기</string>
+    <string name="close">닫기</string>
+    <string name="danmaku_label">탄막</string>
+    <string name="danmaku_on">탄막ON</string>
+    <string name="danmaku_off">탄막OFF</string>
+    <string name="quality_auto_label">화질:자동</string>
+    <string name="boost_standard">증량:표준</string>
+    <string name="boost_3">증량:+3페이지</string>
+    <string name="boost_6">증량:+6페이지</string>
+    <string name="boost_10">증량:+10페이지</string>
+    <string name="boost_max">증량:최대</string>
+    <string name="file_play">파일 재생 (완료 후)</string>
+    <string name="ff_play">FF재생(시험)</string>
+    <string name="seek_back">◀◀ 10초</string>
+    <string name="seek_fwd">10초 ▶▶</string>
+    <string name="language">언어</string>
+    <string name="lang_system">시스템 기본값</string>
+</resources>

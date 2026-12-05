@@ -3,6 +3,7 @@ package com.xp.nicoics;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.util.AttributeSet;
 import android.view.View;
@@ -26,13 +27,23 @@ public class DanmakuView extends View {
     private static final int SCROLL_MS = 4000;
     private static final int FIXED_MS = 3000;
     private static final int TICK_MS = 40;
+    /** Light-decode mode: the CPU is already saturated by software
+     *  decoding, so the overlay eases off — a slower redraw tick and
+     *  a cap on simultaneously visible comments (extra comments are
+     *  skipped at spawn, like the original player under heavy load). */
+    private static final int TICK_MS_LIGHT = 60;
+    private static final int MAX_ACTIVE_LIGHT = 40;
+    private boolean lightMode = false;
+
+    public void setLightMode(boolean on) {
+        lightMode = on;
+    }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler handler = new Handler();
     private final ArrayList<Active> active = new ArrayList<Active>();
     private ArrayList<Danmaku.Comment> comments;
     private PositionProvider provider;
-    private View videoView; // comments must cover exactly this view's display rect
     private boolean running = false;
     private int nextIdx = 0;
     private int lastPos = -1;
@@ -43,8 +54,9 @@ public class DanmakuView extends View {
     private static class Active {
         Danmaku.Comment c;
         int lane;
-        float w;
+        float w;      // widest line, measured with the drawing typeface
         float size;
+        int lines;    // number of text lines (lane occupancy height)
     }
 
     private final Runnable tick = new Runnable() {
@@ -52,7 +64,7 @@ public class DanmakuView extends View {
             if (!running) return;
             step();
             invalidate();
-            handler.postDelayed(this, TICK_MS);
+            handler.postDelayed(this, lightMode ? TICK_MS_LIGHT : TICK_MS);
         }
     };
 
@@ -75,21 +87,33 @@ public class DanmakuView extends View {
         provider = p;
     }
 
-    /** The VideoView whose measured bounds are the actual picture area. On a
-     *  screen whose aspect differs from the video's (e.g. 4:3), the picture
-     *  is only a centered band of the screen; danmaku must follow it, not the
-     *  full screen. */
-    public void setVideoView(View v) {
-        videoView = v;
+    /** Geometry rule (the user's spec, settled after the 0.5.15
+     *  picture-confined variant was rejected): danmaku always covers
+     *  THIS view's own display area — in both players the overlay is
+     *  laid out full-screen, so that is the whole screen, letterbox
+     *  bars included. Scroll comments enter from the screen's right
+     *  edge and leave past its left edge; lanes and text size follow
+     *  the full screen height; ue/shita centre on the full screen
+     *  width. The geometry must never be derived from the video
+     *  view's bounds or the picture rect: the stock VideoView
+     *  measures itself down to the picture size (its onMeasure
+     *  preserves the video aspect), and any video pane whose bounds
+     *  shrink to the picture would otherwise drag the danmaku area
+     *  with it — comments then spawn at the picture edge and flow
+     *  only over the picture, which is exactly the failure the user
+     *  reported on the IS03. Own bounds, in own canvas coordinates,
+     *  cannot collapse that way. */
+    private int vx() {
+        return 0;
     }
-
-    private int vx() { return (videoView != null) ? videoView.getLeft() : 0; }
-    private int vy() { return (videoView != null) ? videoView.getTop() : 0; }
+    private int vy() {
+        return 0;
+    }
     private int vw() {
-        return (videoView != null && videoView.getWidth() > 0) ? videoView.getWidth() : getWidth();
+        return getWidth();
     }
     private int vh() {
-        return (videoView != null && videoView.getHeight() > 0) ? videoView.getHeight() : getHeight();
+        return getHeight();
     }
 
     private void updateMetrics() {
@@ -165,38 +189,69 @@ public class DanmakuView extends View {
         }
     }
 
+    /** Per-comment line height (its own text size, unlike the
+     *  lane grid which follows baseSize). */
+    private float lineH(Active a) {
+        return a.size * 1.35f;
+    }
+
     private void spawn(Danmaku.Comment c) {
+        if (lightMode && active.size() >= MAX_ACTIVE_LIGHT) return;
+        String[] lines = (c.lines != null && c.lines.length > 0)
+                ? c.lines : new String[]{c.body};
+        int n = lines.length;
         float size = baseSize * c.scale;
+        // Multi-line art taller than the whole lane grid would never
+        // find a free lane and be dropped entirely; shrink it to fit
+        // the grid instead (the original player does the same kind
+        // of thing via its small-size commands).
+        if (n > 1 && lanes > 0 && n > lanes) {
+            size = Math.max(8f, size * lanes / n);
+        }
+        // Art is measured and drawn monospaced so its columns line
+        // up; normal comments keep the default (proportional) face.
+        paint.setTypeface(c.art ? Typeface.MONOSPACE : Typeface.DEFAULT);
         paint.setTextSize(size);
+        float w = 0;
+        for (String ln : lines) {
+            float lw = paint.measureText(ln);
+            if (lw > w) w = lw;
+        }
         Active a = new Active();
         a.c = c;
         a.size = size;
-        a.w = paint.measureText(c.body);
+        a.w = w;
+        a.lines = n;
         if (c.pos == 0) {
-            for (int lane = 0; lane < lanes; lane++) {
-                if (scrollLaneFree(lane)) { a.lane = lane; active.add(a); return; }
+            for (int lane = 0; lane + n <= lanes; lane++) {
+                if (scrollLaneFree(lane, n)) { a.lane = lane; active.add(a); return; }
             }
             // no free lane: dropped, like the original player under heavy load
         } else {
-            for (int lane = 0; lane < lanes; lane++) {
-                if (fixedLaneFree(lane, c.pos)) { a.lane = lane; active.add(a); return; }
+            for (int lane = 0; lane + n <= lanes; lane++) {
+                if (fixedLaneFree(lane, n, c.pos)) { a.lane = lane; active.add(a); return; }
             }
         }
     }
 
-    private boolean scrollLaneFree(int lane) {
+    /** Lane range [lane, lane+n) overlap test. */
+    private static boolean rangesOverlap(int l1, int n1, int l2, int n2) {
+        return l1 < l2 + n2 && l2 < l1 + n1;
+    }
+
+    private boolean scrollLaneFree(int lane, int n) {
         int p = pos();
         for (Active o : active) {
-            if (o.c.pos == 0 && o.lane == lane) {
+            if (o.c.pos == 0 && rangesOverlap(lane, n, o.lane, o.lines)) {
                 if (scrollX(o, p) + o.w > vx() + vw() - 30) return false;
             }
         }
         return true;
     }
 
-    private boolean fixedLaneFree(int lane, int posKind) {
+    private boolean fixedLaneFree(int lane, int n, int posKind) {
         for (Active o : active) {
-            if (o.c.pos == posKind && o.lane == lane) return false;
+            if (o.c.pos == posKind && rangesOverlap(lane, n, o.lane, o.lines)) return false;
         }
         return true;
     }
@@ -219,22 +274,42 @@ public class DanmakuView extends View {
         canvas.save();
         canvas.clipRect(x0, y0, x0 + W, y0 + H);
         for (Active a : active) {
+            paint.setTypeface(a.c.art ? Typeface.MONOSPACE : Typeface.DEFAULT);
             paint.setTextSize(a.size);
             paint.setColor(a.c.color);
+            String[] lines = (a.c.lines != null && a.c.lines.length > 0)
+                    ? a.c.lines : new String[]{a.c.body};
+            float lh = lineH(a);
             float x;
-            float y;
+            float yTop; // baseline of the first (top) line
             if (a.c.pos == 0) {
                 x = scrollX(a, p);
-                y = y0 + a.lane * laneH() + baseSize * 1.1f;
+                yTop = y0 + a.lane * laneH() + baseSize * 1.1f;
+                for (int j = 0; j < lines.length; j++) {
+                    canvas.drawText(lines[j], x, yTop + j * lh, paint);
+                }
             } else if (a.c.pos == 1) {
                 x = x0 + (W - a.w) / 2f;
-                y = y0 + a.lane * laneH() + baseSize * 1.1f;
+                yTop = y0 + a.lane * laneH() + baseSize * 1.1f;
+                for (int j = 0; j < lines.length; j++) {
+                    // Art lines keep their own left edge (columns!);
+                    // normal multi-line comments stay centered per line.
+                    float lx = a.c.art ? x : x0 + (W - paint.measureText(lines[j])) / 2f;
+                    canvas.drawText(lines[j], lx, yTop + j * lh, paint);
+                }
             } else {
                 x = x0 + (W - a.w) / 2f;
-                y = y0 + H - a.lane * laneH() - baseSize * 0.25f;
+                // shita: the block grows upward from the bottom lane;
+                // the last line sits on the anchor baseline.
+                float yLast = y0 + H - a.lane * laneH() - baseSize * 0.25f;
+                for (int j = 0; j < lines.length; j++) {
+                    float lx = a.c.art ? x : x0 + (W - paint.measureText(lines[j])) / 2f;
+                    canvas.drawText(lines[j], lx,
+                            yLast - (lines.length - 1 - j) * lh, paint);
+                }
             }
-            canvas.drawText(a.c.body, x, y, paint);
         }
+        paint.setTypeface(Typeface.DEFAULT);
         canvas.restore();
     }
 }

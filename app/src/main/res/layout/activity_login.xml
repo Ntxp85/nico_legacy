@@ -9,21 +9,21 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="16sp"
-        android:text="ニコニコ ログイン" />
+        android:text="@string/login_title" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:textSize="13sp"
-        android:text="パスワードでのログインは、ニコニコ側の認証 (Cloudflare Turnstile) のためアプリからは行えなくなりました。代わりに、ブラウザでログインしたセッションを取り込みます。\n\n手順:\n1) PCのブラウザで www.nicovideo.jp にログイン\n2) 開発者ツール (F12) → アプリケーション → Cookie で user_session の値をコピー\n3) 下に貼り付けて「取り込む」を押す" />
+        android:text="@string/login_explain" />
 
     <EditText
         android:id="@+id/session_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:hint="user_session の値 (user_session=... の形でも可)"
+        android:hint="@string/login_hint"
         android:inputType="textMultiLine"
         android:minLines="2" />
 
@@ -32,7 +32,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="取り込む" />
+        android:text="@string/login_import" />
 
     <TextView
         android:id="@+id/login_status"
@@ -47,5 +47,5 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:textSize="12sp"
-        android:text="※ プレミアム・チャンネル会員限定などの動画の再生や、コメント増量 (過去ログ取得) に必要です。通常の動画はログインなし (ゲスト) で再生できます。セッション情報は端末内 (アプリ専用領域) にのみ保存されます。ログアウトはメイン画面からできます。" />
+        android:text="@string/login_note" />
 </LinearLayout>

@@ -4,8 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <application android:label="nico legacy" android:icon="@drawable/ic_launcher">
-        <activity android:name=".MainActivity" android:label="nico legacy">
+    <application android:label="Nico Legacy" android:icon="@drawable/ic_launcher">
+        <activity android:name=".MainActivity" android:label="Nico Legacy">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -15,6 +15,15 @@
         <activity android:name=".PlayerActivity" android:label="再生"
             android:theme="@android:style/Theme.NoTitleBar"
             android:configChanges="orientation|keyboardHidden|screenSize" />
+        <activity android:name=".FFPlayerActivity" android:label="FF再生(試験)"
+            android:theme="@android:style/Theme.NoTitleBar"
+            android:configChanges="orientation|keyboardHidden|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
         <activity android:name=".LoginActivity" android:label="ログイン" />
     </application>
 </manifest>

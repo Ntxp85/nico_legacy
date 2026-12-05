@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_title">Android 4.0.4 के लिए Niconico (अनौपचारिक रीमेक)</string>
+    <string name="main_subtitle">स्टैंडअलोन मोड (गेस्ट API, अंतर्निर्मित TLS 1.2)</string>
+    <string name="search_hint">खोज शब्द</string>
+    <string name="search">खोजें</string>
+    <string name="ranking">साप्ताहिक रैंकिंग</string>
+    <string name="id_hint">वीडियो ID / URL (sm12345678)</string>
+    <string name="id_open">ID से खोलें</string>
+    <string name="guest_mode">अतिथि मोड</string>
+    <string name="login">लॉगिन</string>
+    <string name="logout">लॉगआउट</string>
+    <string name="tag_exact">टैग बिल्कुल मेल</string>
+
+    <string-array name="sort_labels">
+        <item>प्रासंगिकता</item>
+        <item>नवीनतम</item>
+        <item>सबसे अधिक देखे गए</item>
+        <item>सबसे अधिक टिप्पणियाँ</item>
+        <item>सबसे अधिक मायलिस्ट</item>
+    </string-array>
+
+    <string name="watch_play">▶ ऐप में चलाएँ</string>
+
+    <string name="login_title">Niconico लॉगिन</string>
+    <string name="login_explain">Niconico की ओर के प्रमाणीकरण (Cloudflare Turnstile) के कारण ऐप से पासवर्ड लॉगिन अब संभव नहीं है। इसके बजाय, ब्राउज़र में लॉगिन किया हुआ सत्र आयात करें।\n\nचरण:\n1) PC ब्राउज़र में www.nicovideo.jp पर लॉगिन करें\n2) डेवलपर टूल (F12) → Application → Cookie में user_session का मान कॉपी करें\n3) नीचे चिपकाकर «आयात करें» दबाएँ</string>
+    <string name="login_hint">user_session का मान (user_session=... रूप भी चलेगा)</string>
+    <string name="login_import">आयात करें</string>
+    <string name="login_note">※ प्रीमियम / चैनल सदस्य-सीमित वीडियो चलाने और टिप्पणी बूस्ट (पुराने लॉग लाने) के लिए आवश्यक है। सामान्य वीडियो बिना लॉगिन (अतिथि) चल सकते हैं। सत्र केवल इस डिवाइस में (ऐप के निजी क्षेत्र में) संग्रहीत होता है। मुख्य स्क्रीन से लॉगआउट कर सकते हैं।</string>
+
+    <string name="preparing">तैयारी हो रही है…</string>
+    <string name="pause">रोकें</string>
+    <string name="play">चलाएँ</string>
+    <string name="fullscreen">फ़ुलस्क्रीन</string>
+    <string name="fullscreen_exit">वापस</string>
+    <string name="close">बंद करें</string>
+    <string name="danmaku_label">टिप्पणियाँ</string>
+    <string name="danmaku_on">टिप्पणी ON</string>
+    <string name="danmaku_off">टिप्पणी OFF</string>
+    <string name="quality_auto_label">गुणवत्ता: ऑटो</string>
+    <string name="boost_standard">बूस्ट: मानक</string>
+    <string name="boost_3">बूस्ट: +3 पृष्ठ</string>
+    <string name="boost_6">बूस्ट: +6 पृष्ठ</string>
+    <string name="boost_10">बूस्ट: +10 पृष्ठ</string>
+    <string name="boost_max">बूस्ट: अधिकतम</string>
+    <string name="file_play">फ़ाइल चलाएँ (पूर्ण होने के बाद)</string>
+    <string name="ff_play">FF चलाएँ (परीक्षण)</string>
+    <string name="seek_back">◀◀ 10 सेकंड</string>
+    <string name="seek_fwd">10 सेकंड ▶▶</string>
+    <string name="language">भाषा</string>
+    <string name="lang_system">डिवाइस भाषा</string>
+</resources>

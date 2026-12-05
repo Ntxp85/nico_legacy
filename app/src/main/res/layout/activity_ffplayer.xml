@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <com.xp.nicoics.FFVideoView
+        android:id="@+id/ff_video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center" />
+
+    <com.xp.nicoics.DanmakuView
+        android:id="@+id/ff_danmaku"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/ff_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="#88000000"
+        android:padding="10dp"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:maxLines="5"
+        android:ellipsize="end"
+        android:text="@string/preparing" />
+
+    <LinearLayout
+        android:id="@+id/ff_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/ff_playpause"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pause" android:background="#B3222222" android:textColor="#FFFFFF" android:textSize="15sp" android:padding="10dp" />
+
+            <Button
+                android:id="@+id/ff_danmaku_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/danmaku_on" android:background="#B3222222" android:textColor="#FFFFFF" android:textSize="15sp" android:padding="10dp" />
+
+            <Button
+                android:id="@+id/ff_quality"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/quality_auto_label" android:background="#B3222222" android:textColor="#FFFFFF" android:textSize="15sp" android:padding="10dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/ff_fullscreen"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fullscreen" android:background="#B3222222" android:textColor="#FFFFFF" android:textSize="15sp" android:padding="10dp" />
+
+            <Button
+                android:id="@+id/ff_close"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/close" android:background="#B3222222" android:textColor="#FFFFFF" android:textSize="15sp" android:padding="10dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

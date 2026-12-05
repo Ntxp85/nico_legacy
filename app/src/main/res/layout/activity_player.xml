@@ -26,7 +26,7 @@
         android:textSize="13sp"
         android:maxLines="5"
         android:ellipsize="end"
-        android:text="準備中…" />
+        android:text="@string/preparing" />
 
     <TextView
         android:id="@+id/seek_back_indicator"
@@ -39,7 +39,7 @@
         android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:visibility="gone"
-        android:text="◀◀ 10秒" />
+        android:text="@string/seek_back" />
 
     <TextView
         android:id="@+id/seek_fwd_indicator"
@@ -52,35 +52,61 @@
         android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:visibility="gone"
-        android:text="10秒 ▶▶" />
+        android:text="@string/seek_fwd" />
 
     <LinearLayout
         android:id="@+id/player_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:paddingRight="104dp">
 
-        <Button
-            android:id="@+id/danmaku_button"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="弾幕ON" />
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/boost_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="増量:標準" />
+            <Button
+                android:id="@+id/danmaku_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/danmaku_on" />
 
-        <Button
-            android:id="@+id/file_play_button"
-            android:layout_width="0dp"
+            <Button
+                android:id="@+id/boost_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/boost_standard" />
+
+            <Button
+                android:id="@+id/quality_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/quality_auto_label" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:enabled="false"
-            android:text="ファイル再生 (完了後)" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/file_play_button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="@string/file_play" />
+
+            <Button
+                android:id="@+id/ff_play_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:visibility="gone"
+                android:text="@string/ff_play" />
+        </LinearLayout>
     </LinearLayout>
 
     <Button
@@ -89,5 +115,5 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|right"
         android:layout_margin="8dp"
-        android:text="大画面" />
+        android:text="@string/fullscreen" />
 </FrameLayout>

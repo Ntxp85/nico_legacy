@@ -30,6 +30,8 @@ public class WatchApi {
         public String keyUrl;
         public byte[] keyIv; // may be null -> use media sequence
         public List<String> segments = new ArrayList<String>();
+        /** Parallel to segments: #EXTINF durations in seconds (6.0 fallback). */
+        public List<Double> segmentDurations = new ArrayList<Double>();
     }
 
     public static class PlayInfo {
@@ -149,7 +151,35 @@ public class WatchApi {
         return forceLowest ? -kbps : kbps;
     }
 
+    /**
+     * Score for an explicit target height: the exact height wins, then
+     * the closest height below it, then the closest above it. At equal
+     * height the plain variant beats "-low", which beats "-lowest".
+     */
+    private static int videoScoreTarget(String id, int target) {
+        int h = heightOf(id);
+        int variant;
+        if (id.contains("lowest")) variant = 10;
+        else if (id.contains("-low")) variant = 20;
+        else variant = 30;
+        if (h <= 0) return 1000 + variant;
+        int base;
+        if (h == target) base = 100000;
+        else if (h < target) base = 50000 - (target - h);
+        else base = 40000 - (h - target);
+        return base + variant;
+    }
+
     public static PlayInfo resolve(String videoId, boolean forceLowest) throws IOException {
+        return resolve(videoId, forceLowest ? 0 : -1);
+    }
+
+    /**
+     * targetHeight: >0 prefer that height; 0 = lowest stream;
+     * -1 = legacy standard preference (360p table). Audio is the
+     * highest kbps except in lowest mode.
+     */
+    public static PlayInfo resolve(String videoId, int targetHeight) throws IOException {
         boolean loggedIn = GuestHttps.hasCookie("user_session");
         String path = loggedIn ? "v3" : "v3_guest";
         String url = "https://www.nicovideo.jp/api/watch/" + path + "/" + videoId
@@ -194,7 +224,8 @@ public class WatchApi {
                 if (v == null || !v.optBoolean("isAvailable")) continue;
                 String id = v.optString("id", "");
                 videoIds.add(id);
-                int score = videoScore(id, forceLowest);
+                int score = (targetHeight > 0) ? videoScoreTarget(id, targetHeight)
+                        : videoScore(id, targetHeight == 0);
                 if (score > bestVideoScore) { bestVideoScore = score; chosenVideo = id; }
             }
         }
@@ -205,7 +236,7 @@ public class WatchApi {
                 if (a == null || !a.optBoolean("isAvailable")) continue;
                 String id = a.optString("id", "");
                 audioIds.add(id);
-                int score = audioScore(id, forceLowest);
+                int score = audioScore(id, targetHeight == 0);
                 if (score > bestAudioScore) { bestAudioScore = score; chosenAudio = id; }
             }
         }
@@ -311,9 +342,17 @@ public class WatchApi {
         String text = r.text();
         Track t = new Track();
         t.playlistUrl = playlistUrl;
+        double pendingDur = 6.0;
         for (String raw : text.split("\n")) {
             String line = raw.trim();
-            if (line.startsWith("#EXT-X-MAP:")) {
+            if (line.startsWith("#EXTINF:")) {
+                try {
+                    String v = line.substring("#EXTINF:".length());
+                    int comma = v.indexOf(',');
+                    if (comma >= 0) v = v.substring(0, comma);
+                    pendingDur = Double.parseDouble(v.trim());
+                } catch (Exception ignored) {}
+            } else if (line.startsWith("#EXT-X-MAP:")) {
                 t.initUrl = resolveUri(playlistUrl, extractAttr(line, "URI"));
             } else if (line.startsWith("#EXT-X-KEY:") && line.contains("METHOD=AES-128")) {
                 t.keyUrl = resolveUri(playlistUrl, extractAttr(line, "URI"));
@@ -326,6 +365,8 @@ public class WatchApi {
                 }
             } else if (line.length() > 0 && !line.startsWith("#")) {
                 t.segments.add(resolveUri(playlistUrl, line));
+                t.segmentDurations.add(pendingDur);
+                pendingDur = 6.0;
             }
         }
         if (t.initUrl == null || t.segments.isEmpty()) throw new IOException("media playlistの解析に失敗しました");

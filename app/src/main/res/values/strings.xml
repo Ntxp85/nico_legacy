@@ -1,4 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">nico legacy</string>
+    <string name="app_name">Nico Legacy</string>
+
+    <string name="main_title">ニコニコ動画 for Android 4.0.4 (非公式リメイク)</string>
+    <string name="main_subtitle">単体モード (ゲストAPI・TLS 1.2内蔵)</string>
+    <string name="search_hint">検索ワード</string>
+    <string name="search">検索</string>
+    <string name="ranking">週間ランキング</string>
+    <string name="id_hint">動画ID・URL (sm12345678)</string>
+    <string name="id_open">IDで開く</string>
+    <string name="guest_mode">ゲストモード</string>
+    <string name="login">ログイン</string>
+    <string name="logout">ログアウト</string>
+    <string name="tag_exact">タグ完全一致</string>
+
+    <string-array name="sort_labels">
+        <item>関連順</item>
+        <item>新着順</item>
+        <item>再生数順</item>
+        <item>コメント数順</item>
+        <item>マイリスト数順</item>
+    </string-array>
+
+    <string name="watch_play">▶ アプリで再生</string>
+
+    <string name="login_title">ニコニコ ログイン</string>
+    <string name="login_explain">パスワードでのログインは、ニコニコ側の認証 (Cloudflare Turnstile) のためアプリからは行えなくなりました。代わりに、ブラウザでログインしたセッションを取り込みます。\n\n手順:\n1) PCのブラウザで www.nicovideo.jp にログイン\n2) 開発者ツール (F12) → アプリケーション → Cookie で user_session の値をコピー\n3) 下に貼り付けて「取り込む」を押す</string>
+    <string name="login_hint">user_session の値 (user_session=... の形でも可)</string>
+    <string name="login_import">取り込む</string>
+    <string name="login_note">※ プレミアム・チャンネル会員限定などの動画の再生や、コメント増量 (過去ログ取得) に必要です。通常の動画はログインなし (ゲスト) で再生できます。セッション情報は端末内 (アプリ専用領域) にのみ保存されます。ログアウトはメイン画面からできます。</string>
+
+    <string name="preparing">準備中…</string>
+    <string name="pause">一時停止</string>
+    <string name="play">再生</string>
+    <string name="fullscreen">全画面</string>
+    <string name="fullscreen_exit">戻す</string>
+    <string name="close">閉じる</string>
+    <string name="danmaku_label">弾幕</string>
+    <string name="danmaku_on">弾幕ON</string>
+    <string name="danmaku_off">弾幕OFF</string>
+    <string name="quality_auto_label">画質:自動</string>
+    <string name="boost_standard">増量:標準</string>
+    <string name="boost_3">増量:+3頁</string>
+    <string name="boost_6">増量:+6頁</string>
+    <string name="boost_10">増量:+10頁</string>
+    <string name="boost_max">増量:最大</string>
+    <string name="file_play">ファイル再生 (完了後)</string>
+    <string name="ff_play">FF再生(試験)</string>
+    <string name="seek_back">◀◀ 10秒</string>
+    <string name="seek_fwd">10秒 ▶▶</string>
+    <string name="language">言語</string>
+    <string name="lang_system">端末に合わせる</string>
 </resources>

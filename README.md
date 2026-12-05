@@ -21,7 +21,7 @@ Android 4.0.4 (API 15) の実機で動作確認しています。
 
 ## ビルド方法
 
-Gradle は使っていません。`manual/build-manual.sh` が aapt2 → javac → R8 → 署名まで一気にやります。
+Gradle は使っていません。`manual/build-manual.sh` が aapt → javac → R8 → 署名まで一気にやります。
 
 必要なもの:
 

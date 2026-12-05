@@ -1,14 +1,15 @@
 package com.xp.nicoics;
 
-import org.bouncycastle.tls.CertificateRequest;
-import org.bouncycastle.tls.DefaultTlsClient;
-import org.bouncycastle.tls.ProtocolVersion;
-import org.bouncycastle.tls.ServerName;
-import org.bouncycastle.tls.TlsAuthentication;
-import org.bouncycastle.tls.TlsClientProtocol;
-import org.bouncycastle.tls.TlsCredentials;
-import org.bouncycastle.tls.TlsServerCertificate;
-import org.bouncycastle.tls.crypto.impl.bc.BcTlsCrypto;
+import com.xp.nicoics.bc.tls.CertificateRequest;
+import com.xp.nicoics.bc.tls.DefaultTlsClient;
+import com.xp.nicoics.bc.tls.ProtocolVersion;
+import com.xp.nicoics.bc.tls.ServerName;
+import com.xp.nicoics.bc.tls.TlsAuthentication;
+import com.xp.nicoics.bc.tls.TlsClientProtocol;
+import com.xp.nicoics.bc.tls.TlsCredentials;
+import com.xp.nicoics.bc.tls.TlsServerCertificate;
+import com.xp.nicoics.bc.tls.TlsSession;
+import com.xp.nicoics.bc.tls.crypto.impl.bc.BcTlsCrypto;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -62,6 +63,32 @@ public class GuestHttps {
     }
 
     public static TrustCheck trustCheck;
+
+    // One SecureRandom for every connection: constructing one per connection
+    // re-seeds from the OS each time, which is slow on old devices.
+    private static final SecureRandom SHARED_RANDOM = new SecureRandom();
+
+    // TLS session cache for resumption. A full handshake on a 2.x-era CPU
+    // costs seconds (ECDHE + certificate verification in pure Java), and
+    // playback opens 100+ connections to the same two CDN hosts. A resumed
+    // handshake skips the key exchange and the certificate entirely.
+    private static final Map<String, TlsSession> SESSION_CACHE = new HashMap<String, TlsSession>();
+
+    private static String sessionKey(String host, boolean tls12Only) {
+        return host + (tls12Only ? "|12" : "|13");
+    }
+
+    private static synchronized TlsSession cachedSession(String key) {
+        return SESSION_CACHE.get(key);
+    }
+
+    private static synchronized void cacheSession(String key, TlsSession session) {
+        if (session != null && session.isResumable()) SESSION_CACHE.put(key, session);
+    }
+
+    private static synchronized void dropSession(String key) {
+        SESSION_CACHE.remove(key);
+    }
 
     /** Hostname matching for certificate names: exact, or a single-label
      *  wildcard (*.example.jp matches a.example.jp but not a.b.example.jp
@@ -166,6 +193,63 @@ public class GuestHttps {
         return r.body;
     }
 
+    /** A response body that ended before its framing said it should.
+     *  Carries the entity bytes received so far so the caller can continue
+     *  with a Range request instead of starting over. */
+    static class PartialBodyException extends IOException {
+        final byte[] partial;
+        final int status;
+        PartialBodyException(byte[] partial, int status) {
+            super("body truncated at " + partial.length + " bytes (HTTP " + status + ")");
+            this.partial = partial;
+            this.status = status;
+        }
+    }
+
+    /**
+     * GET a (typically large) body with download resumption. On a slow
+     * device the TLS read of a multi-MB segment takes long enough that the
+     * connection regularly dies mid-body (EOF from the record layer); a
+     * plain retry then restarts from zero and dies again at the same
+     * place, so playback never starts. Here the bytes already received
+     * are kept and the next attempt asks for the remainder with Range.
+     * If the server ignores Range (answers 200), that body is complete
+     * by itself and is used as-is.
+     */
+    public static byte[] getBytesResumable(String url) throws IOException {
+        ByteArrayOutputStream acc = new ByteArrayOutputStream();
+        IOException last = null;
+        for (int tries = 0; tries < 12; tries++) {
+            Map<String, String> h = new HashMap<String, String>();
+            h.put("Accept-Encoding", "identity");
+            if (acc.size() > 0) h.put("Range", "bytes=" + acc.size() + "-");
+            Response r;
+            try {
+                r = request("GET", url, h, null);
+            } catch (PartialBodyException p) {
+                if (p.status == 206) {
+                    acc.write(p.partial, 0, p.partial.length);
+                } else {
+                    // A 200 partial is counted from byte zero.
+                    acc.reset();
+                    acc.write(p.partial, 0, p.partial.length);
+                }
+                last = p;
+                continue;
+            } catch (IOException e) {
+                last = e;
+                continue;
+            }
+            if (r.status == 200) return r.body;
+            if (r.status == 206) {
+                acc.write(r.body, 0, r.body.length);
+                return acc.toByteArray();
+            }
+            throw new IOException("HTTP " + r.status + " for " + url);
+        }
+        throw last != null ? last : new IOException("download failed: " + url);
+    }
+
     public static String getString(String url) throws IOException {
         return new String(getBytes(url), "UTF-8");
     }
@@ -175,6 +259,10 @@ public class GuestHttps {
             Response r = attempt(method, url, headers, body, false);
             lastAttemptInfo = "[TLS1.3/1.2]";
             return r;
+        } catch (PartialBodyException p) {
+            // The handshake worked; only the body stopped. A TLS 1.2 retry
+            // would throw away the caller's chance to resume the download.
+            throw p;
         } catch (IOException first) {
             // Retry once with a TLS 1.2-only ClientHello on a fresh socket.
             try {
@@ -182,7 +270,12 @@ public class GuestHttps {
                 lastAttemptInfo = "[TLS1.2のみ(再試行)]";
                 return r;
             } catch (IOException second) {
-                throw new IOException(first.getMessage() + " [: " + second.getMessage() + "]");
+                // toString(), not getMessage(): several failure types in this
+                // stack (EOF, TLS alerts) carry a null message, and a bare
+                // "null" error gives the user nothing to report.
+                first.printStackTrace();
+                second.printStackTrace();
+                throw new IOException(first.toString() + " [: " + second.toString() + "]");
             }
         }
     }
@@ -233,7 +326,14 @@ public class GuestHttps {
         socket.setSoTimeout(60000);
         try {
             TlsClientProtocol protocol = new TlsClientProtocol(socket.getInputStream(), socket.getOutputStream());
-            protocol.connect(new NicoTlsClient(host, tls12Only));
+            String skey = sessionKey(host, tls12Only);
+            try {
+                protocol.connect(new NicoTlsClient(host, tls12Only, skey, cachedSession(skey)));
+            } catch (IOException e) {
+                // A cached session the server rejects must not poison retries.
+                dropSession(skey);
+                throw e;
+            }
             InputStream in = protocol.getInputStream();
             OutputStream out = protocol.getOutputStream();
 
@@ -278,7 +378,7 @@ public class GuestHttps {
     public static Response exchange(InputStream rawIn, OutputStream rawOut, String host, String path,
                              String ua, boolean tls12Only) throws IOException {
         TlsClientProtocol protocol = new TlsClientProtocol(rawIn, rawOut);
-        protocol.connect(new NicoTlsClient(host, tls12Only));
+        protocol.connect(new NicoTlsClient(host, tls12Only, null, null));
         OutputStream out = protocol.getOutputStream();
         String req = "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: " + ua
                 + "\r\nAccept: */*\r\nConnection: close\r\n\r\n";
@@ -312,29 +412,40 @@ public class GuestHttps {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         String te = r.header("transfer-encoding");
         String cl = r.header("content-length");
-        if (te != null && te.contains("chunked")) {
-            while (true) {
-                String sizeLine = readLine(in);
-                if (sizeLine == null) break;
-                int semi = sizeLine.indexOf(';');
-                if (semi >= 0) sizeLine = sizeLine.substring(0, semi);
-                int size;
-                try { size = Integer.parseInt(sizeLine.trim(), 16); }
-                catch (NumberFormatException e) { break; }
-                if (size == 0) {
-                    String t;
-                    while ((t = readLine(in)) != null && t.length() > 0) { /* trailer */ }
-                    break;
+        try {
+            if (te != null && te.contains("chunked")) {
+                while (true) {
+                    String sizeLine = readLine(in);
+                    if (sizeLine == null) break;
+                    int semi = sizeLine.indexOf(';');
+                    if (semi >= 0) sizeLine = sizeLine.substring(0, semi);
+                    int size;
+                    try { size = Integer.parseInt(sizeLine.trim(), 16); }
+                    catch (NumberFormatException e) { break; }
+                    if (size == 0) {
+                        String t;
+                        while ((t = readLine(in)) != null && t.length() > 0) { /* trailer */ }
+                        break;
+                    }
+                    copyExactly(in, buf, size);
+                    readLine(in); // trailing CRLF
                 }
-                copyExactly(in, buf, size);
-                readLine(in); // trailing CRLF
+            } else if (cl != null) {
+                copyExactly(in, buf, Integer.parseInt(cl.trim()));
+            } else {
+                byte[] tmp = new byte[8192];
+                int n;
+                while ((n = in.read(tmp)) != -1) buf.write(tmp, 0, n);
             }
-        } else if (cl != null) {
-            copyExactly(in, buf, Integer.parseInt(cl.trim()));
-        } else {
-            byte[] tmp = new byte[8192];
-            int n;
-            while ((n = in.read(tmp)) != -1) buf.write(tmp, 0, n);
+        } catch (IOException e) {
+            // Keep whatever arrived so a Range request can continue it.
+            // (Not for gzip bodies: the partial bytes are the compressed
+            // stream, whose continuation the caller cannot splice.)
+            String enc = r.header("content-encoding");
+            if (buf.size() > 0 && (enc == null || !enc.contains("gzip"))) {
+                throw new PartialBodyException(buf.toByteArray(), r.status);
+            }
+            throw e;
         }
         byte[] raw = buf.toByteArray();
         String encoding = r.header("content-encoding");
@@ -379,14 +490,32 @@ public class GuestHttps {
     private static class NicoTlsClient extends DefaultTlsClient {
         private final String host;
         private final boolean tls12Only;
+        private final String sessionKey;
+        private final TlsSession resumeSession;
 
-        NicoTlsClient(String host, boolean tls12Only) {
-            super(new BcTlsCrypto(new SecureRandom()));
+        NicoTlsClient(String host, boolean tls12Only, String sessionKey, TlsSession resumeSession) {
+            super(new BcTlsCrypto(SHARED_RANDOM));
             this.host = host;
             this.tls12Only = tls12Only;
+            this.sessionKey = sessionKey;
+            this.resumeSession = resumeSession;
             if (tls12Only) {
                 this.protocolVersions = new ProtocolVersion[]{ProtocolVersion.TLSv12};
             }
+        }
+
+        @Override
+        public TlsSession getSessionToResume() {
+            return resumeSession;
+        }
+
+        @Override
+        public void notifySessionToResume(TlsSession session) {
+            // The protocol hands us the established session; cache it so the
+            // next connection to this host can resume instead of redoing the
+            // full handshake. For TLS 1.3 the same session object is updated
+            // in place when the session ticket arrives during the first read.
+            if (sessionKey != null) cacheSession(sessionKey, session);
         }
 
         @Override
@@ -420,7 +549,7 @@ public class GuestHttps {
                 public void notifyServerCertificate(TlsServerCertificate serverCertificate) throws IOException {
                     if (trustCheck == null) throw new IOException("trust not initialized");
                     try {
-                        org.bouncycastle.tls.crypto.TlsCertificate[] bcChain =
+                        com.xp.nicoics.bc.tls.crypto.TlsCertificate[] bcChain =
                                 serverCertificate.getCertificate().getCertificateList();
                         CertificateFactory cf = CertificateFactory.getInstance("X.509");
                         X509Certificate[] chain = new X509Certificate[bcChain.length];
@@ -432,7 +561,10 @@ public class GuestHttps {
                     } catch (IOException e) {
                         throw e;
                     } catch (Exception e) {
-                        throw new IOException("certificate verification failed: " + e, e);
+                        // No (String, Throwable) constructor: it only exists on
+                        // API 9+ and its absence kills the process with a
+                        // NoSuchMethodError on Android 2.1/2.2.
+                        throw new IOException("certificate verification failed: " + e);
                     }
                 }
 

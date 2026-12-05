@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_title">Niconico 视频 for Android 4.0.4 (非官方重制)</string>
+    <string name="main_subtitle">单机模式 (访客 API・内置 TLS 1.2)</string>
+    <string name="search_hint">搜索关键词</string>
+    <string name="search">搜索</string>
+    <string name="ranking">每周排行榜</string>
+    <string name="id_hint">视频 ID・URL (sm12345678)</string>
+    <string name="id_open">用 ID 打开</string>
+    <string name="guest_mode">访客模式</string>
+    <string name="login">登录</string>
+    <string name="logout">退出登录</string>
+    <string name="tag_exact">标签完全匹配</string>
+
+    <string-array name="sort_labels">
+        <item>相关顺序</item>
+        <item>最新顺序</item>
+        <item>播放量顺序</item>
+        <item>评论数顺序</item>
+        <item>收藏数顺序</item>
+    </string-array>
+
+    <string name="watch_play">▶ 在应用中播放</string>
+
+    <string name="login_title">Niconico 登录</string>
+    <string name="login_explain">由于 Niconico 方面的验证 (Cloudflare Turnstile)，已无法在应用内使用密码登录。请改为导入浏览器中已登录的会话。\n\n步骤:\n1) 在电脑浏览器登录 www.nicovideo.jp\n2) 开发者工具 (F12) → 应用 → Cookie，复制 user_session 的值\n3) 粘贴到下方并点击「导入」</string>
+    <string name="login_hint">user_session 的值 (也可以是 user_session=... 的形式)</string>
+    <string name="login_import">导入</string>
+    <string name="login_note">※ 播放高级会员・频道会员限定视频，以及评论增量 (获取历史记录) 时需要登录。普通视频不登录 (访客) 也可以播放。会话信息仅保存在设备内 (应用专用区域)。可从主界面退出登录。</string>
+
+    <string name="preparing">准备中…</string>
+    <string name="pause">暂停</string>
+    <string name="play">播放</string>
+    <string name="fullscreen">全屏</string>
+    <string name="fullscreen_exit">返回</string>
+    <string name="close">关闭</string>
+    <string name="danmaku_label">弹幕</string>
+    <string name="danmaku_on">弹幕ON</string>
+    <string name="danmaku_off">弹幕OFF</string>
+    <string name="quality_auto_label">画质:自动</string>
+    <string name="boost_standard">增量:标准</string>
+    <string name="boost_3">增量:+3页</string>
+    <string name="boost_6">增量:+6页</string>
+    <string name="boost_10">增量:+10页</string>
+    <string name="boost_max">增量:最大</string>
+    <string name="file_play">文件播放 (完成后)</string>
+    <string name="ff_play">FF播放(试验)</string>
+    <string name="seek_back">◀◀ 10秒</string>
+    <string name="seek_fwd">10秒 ▶▶</string>
+    <string name="language">语言</string>
+    <string name="lang_system">跟随系统</string>
+</resources>

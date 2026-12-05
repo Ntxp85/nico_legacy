@@ -16,6 +16,12 @@ public class DetailActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        Lang.apply(this);
+        // Net.init is "call from every activity": without it, a process
+        // restored straight to this activity (e.g. after a crash) has a
+        // null GuestHttps.trustCheck and every fetch fails with
+        // "trust not initialized".
+        Net.init(this);
         setContentView(R.layout.detail);
         id = getIntent().getStringExtra("id");
         thumb = getIntent().getStringExtra("thumb");

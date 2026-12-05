@@ -33,6 +33,7 @@ public class LoginActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Lang.apply(this);
         setContentView(R.layout.activity_login);
         Net.init(this);
         sessionInput = (EditText) findViewById(R.id.session_input);
