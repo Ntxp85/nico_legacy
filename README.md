@@ -32,7 +32,7 @@ PC 版 Google Chrome の場合の例です。
 2. F12キー等で「DevTools（デベロッパー ツール）」を開く
 3. 「アプリケーション」を選択
 4. 「ストレージ」項の「Cookie」>「<https://www.nicovideo.jp>」を選択
-5. 「名前」が「**user_session**」の列を選択し、「Cookie Value」をコピー
+5. 「名前」が「**user_session**」の行を選択し、「Cookie Value」をコピー
 
 ## トークンの設定方法
 
