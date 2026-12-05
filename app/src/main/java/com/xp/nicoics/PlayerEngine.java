@@ -3,29 +3,29 @@ package com.xp.nicoics;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Downloads domand HLS tracks for one video, decrypts the CMAF segments and
- * transmuxes them into a growing MPEG-TS file in the cache directory. The
- * local StreamServer serves that file to the VideoView while it grows.
- */
 public class PlayerEngine {
-
     public interface Listener {
         void onStatus(String text);
+        void onProgress(int done, int total);
         void onReady();
         void onDone(File tsFile);
         void onError(String message);
     }
 
-    // Cache format version. Bump this whenever the transmuxer or the cache
-    // layout changes: a .done file from an older build must not be trusted,
-    // because a stale cache can keep replaying a file the device rejects.
     private static final String CACHE_VERSION = "2";
+
+    private static final long CACHE_BUDGET_BYTES = 60L * 1024 * 1024;
+
+    private static final int SEGMENT_ATTEMPTS = 3;
+    private static final long SEGMENT_RETRY_PAUSE_MS = 400;
 
     private final String videoId;
     private final boolean lowMode;
@@ -34,16 +34,16 @@ public class PlayerEngine {
     private volatile boolean cancelled = false;
     private volatile boolean finished = false;
     private volatile boolean failed = false;
-    /** One-line description of the chosen streams, for error diagnosis. */
     public volatile String streamSummary = "";
     private Thread thread;
+    private final File cacheDir;
 
     public PlayerEngine(File cacheDir, String videoId) {
         this(cacheDir, videoId, false);
     }
 
-    /** lowMode uses a separate cache file and asks WatchApi for the lightest stream. */
     public PlayerEngine(File cacheDir, String videoId, boolean lowMode) {
+        this.cacheDir = cacheDir;
         this.videoId = videoId;
         this.lowMode = lowMode;
         String suffix = lowMode ? "_low" : "";
@@ -54,7 +54,6 @@ public class PlayerEngine {
     public File getTsFile() { return tsFile; }
     public boolean isFinished() { return finished || failed; }
 
-    /** Complete only if the marker file carries the current cache version. */
     public boolean isComplete() {
         if (!doneFile.exists()) return false;
         try {
@@ -64,7 +63,7 @@ public class PlayerEngine {
             in.close();
             if (n <= 0) return false;
             return CACHE_VERSION.equals(Chars.decode(b, 0, n, "UTF-8"));
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return false;
         }
     }
@@ -88,15 +87,12 @@ public class PlayerEngine {
                 listener.onDone(tsFile);
                 return;
             }
-            // A stale marker (older build) must not survive: re-download.
             if (doneFile.exists()) doneFile.delete();
             if (tsFile.exists()) tsFile.delete();
 
-            listener.onStatus(Res.get(R.string.engine_status_fetching_info,
-                    GuestHttps.lastAttemptInfo));
+            listener.onStatus(Res.get(R.string.engine_status_fetching_info));
             WatchApi.PlayInfo info = WatchApi.resolve(videoId, lowMode);
-            listener.onStatus(Res.get(R.string.engine_status_playing,
-                    info.title, info.videoId, info.audioId));
+            listener.onStatus(Res.get(R.string.engine_status_playing));
 
             byte[] vKey = fetchKey(info.video);
             byte[] aKey = (info.audio != null) ? fetchKey(info.audio) : null;
@@ -104,19 +100,14 @@ public class PlayerEngine {
             byte[] aInit = (info.audio != null) ? GuestHttps.getBytes(info.audio.initUrl) : null;
             TsMuxer.TrackInfo vInfo = TsMuxer.parseInit(vInit, true);
             TsMuxer.TrackInfo aInfo = (aInit != null) ? TsMuxer.parseInit(aInit, false) : null;
-            if (vInfo.width > 0) {
-                listener.onStatus(Res.get(R.string.engine_status_tracks,
-                        vInfo.width, vInfo.height,
-                        vInfo.profile, audioDescription(aInfo)));
-            }
-
             int vCount = info.video.segments.size();
             int aCount = (info.audio != null) ? info.audio.segments.size() : 0;
+            if (vInfo.width > 0) {
+            }
             int total = Math.max(vCount, aCount);
-            streamSummary = Res.get(R.string.engine_stream_summary,
-                    info.videoId, info.audioId,
-                    vInfo.width, vInfo.height,
-                    vInfo.profile, audioDescription(aInfo), total);
+            streamSummary = Res.get(R.string.engine_stream_summary, info.videoId,
+                    info.audioId, vInfo.width, vInfo.height, vInfo.profile,
+                    audioDescription(aInfo), total);
 
             FileOutputStream fos = new FileOutputStream(tsFile);
             try {
@@ -124,7 +115,7 @@ public class PlayerEngine {
                 boolean readySent = false;
                 for (int i = 0; i < total; i++) {
                     if (cancelled) throw new IOException(Res.get(R.string.error_cancelled));
-                    listener.onStatus(Res.get(R.string.engine_status_progress, i + 1, total));
+                    listener.onProgress(i + 1, total);
                     byte[] vSeg = null, aSeg = null;
                     TsMuxer.SegmentSamples vSamples = null, aSamples = null;
                     if (i < vCount) {
@@ -136,21 +127,24 @@ public class PlayerEngine {
                         aSamples = TsMuxer.parseSegment(aSeg);
                     }
                     muxer.writeSegmentPair(vSeg, vSamples, aSeg, aSamples);
-                    if (!readySent) { readySent = true; listener.onReady(); }
+                    if (!readySent) {
+                        readySent = true;
+                        listener.onReady();
+                    }
                 }
             } finally {
                 fos.close();
             }
             if (cancelled) throw new IOException(Res.get(R.string.error_cancelled));
-            // mark complete, stamped with the cache version
             FileOutputStream m = new FileOutputStream(doneFile);
             m.write(CACHE_VERSION.getBytes("UTF-8"));
             m.close();
             finished = true;
+            trimCache(cacheDir, tsFile);
             listener.onDone(tsFile);
         } catch (Exception e) {
             failed = true;
-            if (!cancelled) listener.onError(e.getMessage());
+            if (!cancelled) listener.onError(Text.errorName(e));
         }
     }
 
@@ -170,18 +164,29 @@ public class PlayerEngine {
     }
 
     private byte[] fetchWithRetry(String url) throws IOException {
-        try {
-            return GuestHttps.getBytes(url);
-        } catch (IOException e) {
-            return GuestHttps.getBytes(url);
+        IOException last = null;
+        for (int attempt = 1; attempt <= SEGMENT_ATTEMPTS; attempt++) {
+            try {
+                return GuestHttps.getBytes(url);
+            } catch (IOException e) {
+                last = e;
+                if (attempt < SEGMENT_ATTEMPTS) {
+                    try {
+                        Thread.sleep(SEGMENT_RETRY_PAUSE_MS * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw e;
+                    }
+                }
+            }
         }
+        throw last;
     }
 
     private byte[] decrypt(byte[] data, byte[] key, byte[] iv, int segmentIndex) throws IOException {
         if (key == null) return data;
         byte[] useIv = iv;
         if (useIv == null) {
-            // HLS default: IV = media sequence number (segment index + 1 here, playlists start at 1)
             useIv = new byte[16];
             long seq = segmentIndex + 1L;
             for (int i = 15; i >= 8; i--) { useIv[i] = (byte) (seq & 0xFF); seq >>= 8; }
@@ -191,7 +196,74 @@ public class PlayerEngine {
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(useIv));
             return c.doFinal(data);
         } catch (Exception e) {
-            throw new IOException(Res.get(R.string.error_decrypt_failed, e.getMessage()));
+            throw new IOException(Res.get(R.string.error_decrypt_failed, Text.errorName(e)));
+        }
+    }
+
+    static long cacheBytes(File dir) {
+        if (dir == null) return 0;
+        File[] all = dir.listFiles();
+        if (all == null) return 0;
+        long total = 0;
+        for (File f : all) {
+            String name = f.getName();
+            if (name.startsWith("play_") && (name.endsWith(".ts") || name.endsWith(".done"))) {
+                total += f.length();
+            }
+        }
+        return total;
+    }
+
+    static long clearCache(File dir) {
+        if (dir == null) return 0;
+        File[] all = dir.listFiles();
+        if (all == null) return 0;
+        long freed = 0;
+        for (File f : all) {
+            String name = f.getName();
+            if (name.startsWith("play_") && (name.endsWith(".ts") || name.endsWith(".done"))) {
+                long len = f.length();
+                if (f.delete()) freed += len;
+            }
+        }
+        return freed;
+    }
+
+    private static void trimCache(File dir, File keep) {
+        if (dir == null) return;
+        File[] all = dir.listFiles();
+        if (all == null) return;
+
+        ArrayList<File> done = new ArrayList<>();
+        long total = 0;
+        for (File f : all) {
+            String name = f.getName();
+            if (name.startsWith("play_") && name.endsWith(".ts")) {
+                File marker = new File(dir, name.substring(0, name.length() - 3) + ".done");
+                if (marker.exists()) {
+                    done.add(f);
+                    total += f.length();
+                }
+            }
+        }
+        if (total <= CACHE_BUDGET_BYTES) return;
+
+        Collections.sort(done, new Comparator<File>() {
+            @Override public int compare(File a, File b) {
+                long d = a.lastModified() - b.lastModified();
+                return (d < 0) ? -1 : (d > 0 ? 1 : 0);
+            }
+        });
+        for (File f : done) {
+            if (total <= CACHE_BUDGET_BYTES) break;
+            if (keep != null && f.getAbsolutePath().equals(keep.getAbsolutePath())) continue;
+            long len = f.length();
+            String name = f.getName();
+            File marker = new File(dir, name.substring(0, name.length() - 3) + ".done");
+            if (f.delete()) {
+                marker.delete();
+                total -= len;
+            }
         }
     }
 }

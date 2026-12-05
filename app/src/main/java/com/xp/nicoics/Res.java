@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.res.Resources;
 
 final class Res {
-
     private static final String FALLBACK_SEPARATOR = " ";
 
     private static Resources resources;

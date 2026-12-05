@@ -28,7 +28,7 @@
   </repositories>
 
   <properties>
-    <android.minSdk>3</android.minSdk>
+    <android.minSdk>11</android.minSdk>
     <android.targetSdk>15</android.targetSdk>
 
     <!-- versionCode -->
@@ -73,8 +73,8 @@
 
   <dependencies>
     <dependency>
-      <groupId>com.google.android</groupId>
       <!-- android.jar の解決 (IntelliJ用)-->
+      <groupId>com.google.android</groupId>
       <artifactId>android</artifactId>
       <version>${android.sdk.api}</version>
       <scope>system</scope>
@@ -102,7 +102,6 @@
 
   <build>
     <sourceDirectory>${project.basedir}/app/src/main/java</sourceDirectory>
-    <testSourceDirectory>${project.basedir}/app/src/test/java</testSourceDirectory>
     <resources>
       <resource>
         <directory>${project.basedir}/app/src/main/java</directory>

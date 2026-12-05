@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.View;
@@ -11,15 +12,7 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.Iterator;
 
-/**
- * Transparent overlay that draws niconico-style danmaku over the video.
- * Scroll comments cross the screen in 4s (fixed duration, like the original),
- * ue/shita comments stay centered for 3s. Playback position comes from the
- * hosting activity's VideoView, so pausing/seeking keeps comments in sync.
- * All APIs used here exist since Android 1.0.
- */
 public class DanmakuView extends View {
-
     public interface PositionProvider {
         int positionMs();
     }
@@ -30,13 +23,16 @@ public class DanmakuView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private HandlerThread pollThread;
+    private Handler pollHandler;
     private final ArrayList<Active> active = new ArrayList<>();
     private ArrayList<Danmaku.Comment> comments;
     private PositionProvider provider;
-    private View videoView; // comments must cover exactly this view's display rect
+    private View videoView;
     private boolean running = false;
     private int nextIdx = 0;
     private int lastPos = -1;
+    private volatile int lastKnownPos = 0;
     private int lastVh = 0;
     private float baseSize = 24f;
     private int lanes = 0;
@@ -68,18 +64,17 @@ public class DanmakuView extends View {
     }
 
     private void init() {
-        setClickable(false); // touches must reach the VideoView underneath
-        paint.setShadowLayer(3f, 1.5f, 1.5f, 0xFF000000);
+        setClickable(false);
+        paint.setAntiAlias(true);
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        paint.setStrokeWidth(2.5f);
+        paint.setStrokeJoin(Paint.Join.ROUND);
     }
 
     public void setProvider(PositionProvider p) {
         provider = p;
     }
 
-    /** The VideoView whose measured bounds are the actual picture area. On a
-     *  screen whose aspect differs from the video's (e.g. 4:3), the picture
-     *  is only a centered band of the screen; danmaku must follow it, not the
-     *  full screen. */
     public void setVideoView(View v) {
         videoView = v;
     }
@@ -121,6 +116,10 @@ public class DanmakuView extends View {
     public void start() {
         if (!running) {
             running = true;
+            pollThread = new HandlerThread("danmaku-position");
+            pollThread.start();
+            pollHandler = new Handler(pollThread.getLooper());
+            pollHandler.post(positionPoll);
             handler.post(tick);
         }
     }
@@ -128,16 +127,33 @@ public class DanmakuView extends View {
     public void stop() {
         running = false;
         handler.removeCallbacks(tick);
+        if (pollHandler != null) {
+            pollHandler.removeCallbacks(positionPoll);
+            pollHandler = null;
+        }
+        if (pollThread != null) {
+            pollThread.quit();
+            pollThread = null;
+        }
     }
 
     private int pos() {
-        if (provider == null) return 0;
-        try {
-            return provider.positionMs();
-        } catch (Exception e) {
-            return 0;
-        }
+        return lastKnownPos;
     }
+
+    private final Runnable positionPoll = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            if (provider != null) {
+                try {
+                    lastKnownPos = provider.positionMs();
+                } catch (Exception ignored) {
+                }
+            }
+            Handler h = pollHandler;
+            if (h != null) h.postDelayed(this, TICK_MS);
+        }
+    };
 
     private float laneH() {
         return baseSize * 1.35f;
@@ -148,7 +164,6 @@ public class DanmakuView extends View {
         if (comments == null || vw() == 0 || lanes <= 0) return;
         int p = pos();
         if (lastPos >= 0 && (p < lastPos - 1200 || p > lastPos + 5000)) {
-            // seeked: drop on-screen comments and re-sync the spawn pointer
             active.clear();
             nextIdx = 0;
             while (nextIdx < comments.size() && comments.get(nextIdx).vposMs < p - 200) nextIdx++;
@@ -175,12 +190,19 @@ public class DanmakuView extends View {
         a.w = paint.measureText(c.body);
         if (c.pos == 0) {
             for (int lane = 0; lane < lanes; lane++) {
-                if (scrollLaneFree(lane)) { a.lane = lane; active.add(a); return; }
+                if (scrollLaneFree(lane)) {
+                    a.lane = lane;
+                    active.add(a);
+                    return;
+                }
             }
-            // no free lane: dropped, like the original player under heavy load
         } else {
             for (int lane = 0; lane < lanes; lane++) {
-                if (fixedLaneFree(lane, c.pos)) { a.lane = lane; active.add(a); return; }
+                if (fixedLaneFree(lane, c.pos)) {
+                    a.lane = lane;
+                    active.add(a);
+                    return;
+                }
             }
         }
     }
@@ -219,22 +241,26 @@ public class DanmakuView extends View {
         int H = vh();
         canvas.save();
         canvas.clipRect(x0, y0, x0 + W, y0 + H);
-        for (Active a : active) {
-            paint.setTextSize(a.size);
-            paint.setColor(a.c.color);
-            float x;
-            float y;
-            if (a.c.pos == 0) {
-                x = scrollX(a, p);
-                y = y0 + a.lane * laneH() + baseSize * 1.1f;
-            } else if (a.c.pos == 1) {
-                x = x0 + (W - a.w) / 2f;
-                y = y0 + a.lane * laneH() + baseSize * 1.1f;
-            } else {
-                x = x0 + (W - a.w) / 2f;
-                y = y0 + H - a.lane * laneH() - baseSize * 0.25f;
+        for (int pass = 0; pass < 2; pass++) {
+            paint.setStyle(pass == 0 ? Paint.Style.STROKE : Paint.Style.FILL);
+            if (pass == 0) paint.setColor(0xFF000000);
+            for (Active a : active) {
+                if (pass == 1) paint.setColor(a.c.color);
+                paint.setTextSize(a.size);
+                float x;
+                float y;
+                if (a.c.pos == 0) {
+                    x = scrollX(a, p);
+                    y = y0 + a.lane * laneH() + baseSize * 1.1f;
+                } else if (a.c.pos == 1) {
+                    x = x0 + (W - a.w) / 2f;
+                    y = y0 + a.lane * laneH() + baseSize * 1.1f;
+                } else {
+                    x = x0 + (W - a.w) / 2f;
+                    y = y0 + H - a.lane * laneH() - baseSize * 0.25f;
+                }
+                canvas.drawText(a.c.body, x, y, paint);
             }
-            canvas.drawText(a.c.body, x, y, paint);
         }
         canvas.restore();
     }

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="@dimen/space_16"
+    android:paddingRight="@dimen/space_16"
+    android:paddingTop="@dimen/space_8">
+
+    <EditText
+        android:id="@+id/session_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:digits="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+        android:hint="@string/hint_user_session"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:inputType="textNoSuggestions|textVisiblePassword"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/session_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/account_guest_or_login"
+        android:textSize="@dimen/text_tiny" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="right"
+        android:paddingTop="@dimen/space_8">
+
+        <Button
+            android:id="@+id/session_save"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/account_save" />
+
+        <Button
+            android:id="@+id/session_other"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/account_close" />
+
+    </LinearLayout>
+
+</LinearLayout>

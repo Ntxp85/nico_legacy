@@ -6,21 +6,18 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Xml;
 
+import java.io.IOException;
 import java.io.StringReader;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 
-/**
- * Standalone networking for v0.2: all traffic goes through GuestHttps
- * (built-in TLS 1.2/1.3 stack) to niconico's guest (no-login) APIs.
- * No bridge, no platform SSLSocket.
- */
 public class Net {
-    public static final String UA = "NicoLegacy/0.5-beta (Android 1.5+; guest-api client)";
-    public static final String UA_BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    public static final int PAGE_SIZE = 30;
 
-    /** Initialize trust verification + restore persisted cookies. Call from every activity. */
+    public static final int FETCH_SIZE = 50;
+
     public static void init(Context ctx) {
         Res.init(ctx);
         if (GuestHttps.trustCheck == null) GuestHttps.trustCheck = new AndroidTrust(ctx);
@@ -43,66 +40,157 @@ public class Net {
 
     public static synchronized void clearLogin(Context ctx) {
         GuestHttps.clearCookies();
+        WatchApi.forgetPremium();
         saveCookies(ctx);
     }
 
-    public static String httpGet(String urlStr) throws Exception {
-        GuestHttps.Response r = GuestHttps.get(urlStr, UA);
-        if (r.status >= 400) throw new Exception("HTTP " + r.status + ": " + new String(r.body, "UTF-8"));
-        return new String(r.body, "UTF-8");
+    public static String httpGet(String urlStr) {
+        try {
+            GuestHttps.Response r = GuestHttps.get(urlStr, Constants.USER_AGENT);
+            if (r.status >= 400) {
+                return null;
+            }
+            return new String(r.body, "UTF-8");
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
-    public static byte[] httpGetBytes(String urlStr) throws Exception {
-        GuestHttps.Response r = GuestHttps.get(urlStr, UA);
-        if (r.status >= 400) throw new Exception("HTTP " + r.status);
-        return r.body;
+    public static byte[] httpGetBytes(String urlStr) {
+        try {
+            GuestHttps.Response r = GuestHttps.get(urlStr, Constants.USER_AGENT);
+            return (r.status >= 400) ? null : r.body;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
-    /**
-     * Snapshot search with better precision controls:
-     * - keyword mode searches title + description + tags (was title only)
-     * - tag mode uses tagsExact for exact tag matches
-     * - sort "" means the API's default relevance order; otherwise a _sort key
-     */
     public static String searchUrl(String q, String sort, boolean tagMode) {
+        return searchUrl(q, sort, tagMode, 0);
+    }
+
+    public static String searchUrl(String q, String sort, boolean tagMode, int offset) {
         String targets = tagMode ? "tagsExact" : "title,description,tags";
         StringBuilder u = new StringBuilder("https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search" + "?q=")
                 .append(Chars.encodeUrl(q))
                 .append("&targets=").append(targets)
-                .append("&fields=contentId,title,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds");
-        // The snapshot API requires _sort (400 QUERY_PARSE_ERROR when missing/empty).
-        // Relevance is "-_score"; never omit it.
+                .append("&fields=contentId,title,userId,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds");
         if (sort == null || sort.length() == 0) sort = "-startTime";
         u.append("&_sort=").append(Chars.encodeUrl(sort));
-        u.append("&_offset=0" + "&_limit=50" + "&_context=nicoics");
+        if (offset < 0) offset = 0;
+        u.append("&_offset=").append(offset).append("&_limit=").append(FETCH_SIZE)
+         .append("&_context=nicoics");
         return u.toString();
     }
 
-    public static String rankingUrl() throws Exception {
+    public static String rankingUrl() {
+        return rankingUrl(0);
+    }
+
+    public static String rankingUrl(int offset) {
         java.util.Calendar cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Tokyo"));
         cal.add(java.util.Calendar.DAY_OF_YEAR, -7);
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'+09:00'");
         f.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Tokyo"));
         String gte = f.format(cal.getTime());
-        return "https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search" +
-                "?q=" +
-                "&targets=title" +
-                "&fields=contentId,title,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds" +
-                "&_sort=-viewCounter" +
-                "&_offset=0" +
-                "&_limit=30" +
-                "&_context=nicoics" +
-                "&filters[startTime][gte]=" + Chars.encodeUrl(gte);
+        return "https://snapshot.search.nicovideo.jp/api/v2/snapshot/video/contents/search"
+                + "?q=&targets=title"
+                + "&fields=contentId,title,userId,viewCounter,commentCounter,mylistCounter,startTime,thumbnailUrl,lengthSeconds"
+                + "&_sort=-viewCounter"
+                + "&_offset=" + Math.max(0, offset)
+                + "&_limit=" + FETCH_SIZE
+                + "&_context=nicoics"
+                + "&filters%5BstartTime%5D%5Bgte%5D=" + Chars.encodeUrl(gte);
     }
 
-    /** Guest API: getthumbinfo (no login). XML parsed into a flat JSON object. */
-    public static JSONObject fetchThumbInfo(String id) throws Exception {
+    public static String fetchRanking(int page, boolean keepPaid) {
+        String html = httpGet("https://www.nicovideo.jp/ranking/genre");
+        if (html == null) return null;
+        try {
+            JSONArray items = parseTeibanRanking(html);
+            if (items == null) return null;
+            JSONArray data = new JSONArray();
+            int total = 0;
+            int from = page * PAGE_SIZE;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject src = items.getJSONObject(i);
+                if (!keepPaid && src.optString("id").startsWith("so")) continue;
+                total++;
+                if (total <= from || data.length() >= PAGE_SIZE) continue;
+                JSONObject o = new JSONObject();
+                o.put("contentId", src.optString("id"));
+                o.put("title", src.optString("title"));
+                o.put("startTime", src.optString("registeredAt"));
+                JSONObject count = src.optJSONObject("count");
+                if (count != null) {
+                    o.put("viewCounter", count.optLong("view"));
+                    o.put("commentCounter", count.optLong("comment"));
+                    o.put("mylistCounter", count.optLong("mylist"));
+                }
+                JSONObject thumb = src.optJSONObject("thumbnail");
+                if (thumb != null) o.put("thumbnailUrl", thumb.optString("url"));
+                data.put(o);
+            }
+            JSONObject meta = new JSONObject();
+            meta.put("totalCount", total);
+            JSONObject root = new JSONObject();
+            root.put("meta", meta);
+            root.put("data", data);
+            return root.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static JSONArray parseTeibanRanking(String html) throws Exception {
+        String decoded = Text.unescape(html);
+        String key = "\"$getTeibanRanking\"";
+        int at = decoded.indexOf(key);
+        if (at < 0) return null;
+        int open = decoded.indexOf('{', at);
+        if (open < 0) return null;
+        int depth = 0;
+        int end = -1;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = open; i < decoded.length(); i++) {
+            char c = decoded.charAt(i);
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '"') inString = true;
+            else if (c == '{') depth++;
+            else if (c == '}') {
+                depth--;
+                if (depth == 0) { end = i; break; }
+            }
+        }
+        if (end < 0) return null;
+        JSONObject root = new JSONObject(decoded.substring(open, end + 1));
+        JSONObject dataObj = root.optJSONObject("data");
+        return (dataObj != null) ? dataObj.optJSONArray("items") : null;
+    }
+
+    public static JSONObject fetchThumbInfo(String id) {
+        try {
+            return parseThumbInfo(id);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static JSONObject parseThumbInfo(String id) throws Exception {
         String xml = httpGet("https://ext.nicovideo.jp/api/getthumbinfo/" + id);
+        if (xml == null) return null;
         JSONObject o = new JSONObject();
         XmlPullParser p = Xml.newPullParser();
         p.setInput(new StringReader(xml));
         String tag = null;
         StringBuilder tags = new StringBuilder();
+        org.json.JSONArray tagList = new org.json.JSONArray();
         int ev = p.getEventType();
         boolean ok = false;
         while (ev != XmlPullParser.END_DOCUMENT) {
@@ -122,29 +210,37 @@ public class Net {
                 else if ("mylist_counter".equals(tag)) o.put("mylistCounter", Long.parseLong(t));
                 else if ("length".equals(tag)) o.put("length", t);
                 else if ("first_retrieve".equals(tag)) o.put("startTime", t);
-                else if ("tag".equals(tag)) { if (tags.length() > 0) tags.append(" / "); tags.append(t); }
+                else if ("tag".equals(tag)) {
+                    if (tags.length() > 0) tags.append(" / ");
+                    tags.append(t);
+                    tagList.put(t);
+                }
             } else if (ev == XmlPullParser.END_TAG) tag = null;
             ev = p.next();
         }
-        if (!ok) throw new Exception("getthumbinfo status != ok (deleted/private video?)");
+        if (!ok) throw new IOException("getthumbinfo status != ok (deleted/private video?)");
         o.put("tags", tags.toString());
+        o.put("tagList", tagList);
         return o;
     }
 
-    public static Bitmap fetchBitmap(String urlStr) throws Exception {
+    public static Bitmap fetchBitmap(String urlStr) {
         byte[] data = httpGetBytes(urlStr);
+        if (data == null || data.length == 0) return null;
         return BitmapFactory.decodeByteArray(data, 0, data.length);
     }
 
-    public static String fmtCount(long v) {
-        if (v >= 10000) {
-            return Res.get(R.string.count_ten_thousand,
-                    (v / 10000) + "." + ((v % 10000) / 1000));
+    public static Bitmap fetchLargeBitmap(String urlStr) {
+        if (urlStr == null || urlStr.length() == 0) return null;
+        try {
+            return fetchBitmap(urlStr + ".M");
+        } catch (Exception ignored) {
+            try {
+                return fetchBitmap(urlStr + ".L");
+            } catch (Exception ex) {
+                return fetchBitmap(urlStr);
+            }
         }
-        return String.valueOf(v);
     }
 
-    public static String fmtLength(int sec) {
-        return Res.get(R.string.video_length, sec / 60, sec % 60);
-    }
 }

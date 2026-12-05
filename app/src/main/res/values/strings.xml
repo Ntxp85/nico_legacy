@@ -1,71 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NicoLegacy</string>
+    <string name="app_name">Nico Legacy</string>
     <string name="title_detail">動画情報</string>
     <string name="title_player">再生</string>
-    <string name="title_login">ログイン</string>
 
-    <string name="main_header">ニコニコ動画 for Android 4.0.4 (非公式リメイク)</string>
-    <string name="main_status_standalone">単体モード (ゲストAPI・TLS 1.2内蔵)</string>
-    <string name="hint_search">検索ワード</string>
-    <string name="hint_video_id">動画ID・URL (sm12345678)</string>
+    <string name="hint_search">検索語句</string>
+    <string name="hint_video_id">動画 ID（例：sm15630734）</string>
     <string name="action_search">検索</string>
-    <string name="action_ranking">週間ランキング</string>
-    <string name="action_open_id">IDで開く</string>
+    <string name="action_open_id">ID指定</string>
     <string name="label_tag_exact">タグ完全一致</string>
-    <string name="login_status_guest">ゲストモード</string>
-    <string name="login_status_guest_detail">ゲストモード (通常動画は再生可)</string>
-    <string name="login_status_member">ログイン中 (限定動画も再生可)</string>
-    <string name="action_login">ログイン</string>
-    <string name="action_logout">ログアウト</string>
+    <string name="menu_clear_cache">キャッシュ削除</string>
+    <string name="cache_cleared">キャッシュを削除しました (%1$s)</string>
+    <string name="cache_empty">キャッシュは空です</string>
+    <string name="cache_clear_title">キャッシュ削除</string>
+    <string name="cache_clear_message">変換済みの動画ファイル (%1$s) を削除します。</string>
+    <string name="menu_account">アカウント設定</string>
+    <string name="account_title">アカウント設定</string>
+    <string name="account_logout">放棄</string>
+    <string name="account_close">閉じる</string>
+    <string name="account_save">保存</string>
+    <string name="account_guest_or_login">未入力で保存するとセッションを放棄します</string>
 
-    <string name="status_query_required">検索ワードを入れてください</string>
-    <string name="status_searching">検索中... (単体・内蔵TLSで接続)</string>
-    <string name="status_fetching_ranking">ランキング取得中... (直近7日・再生数順)</string>
-    <string name="status_results">%1$d件表示 (全%2$d件) [%3$s]</string>
+    <string name="status_searching">検索中...</string>
+    <string name="status_fetching_ranking">ランキング取得中...</string>
+    <string name="status_results">%1$s件表示 (全%2$s件)</string>
     <string name="status_fetch_failed">取得失敗: %1$s</string>
+    <string name="status_fetch_failed_session">取得失敗: %1$s\nセッションが無効の可能性があります</string>
     <string name="status_parse_failed">解析失敗: %1$s</string>
-    <string name="status_video_id_not_found">動画IDが見つかりません (例: sm12345678)</string>
-    <string name="status_logged_out">ログアウトしました</string>
+    <string name="dialog_warning_title">確認</string>
+    <string name="status_video_id_not_found">動画IDが見つかりません</string>
+    <string name="status_logged_out">セッションを放棄しました</string>
+    <string name="action_prev_page">前へ</string>
+    <string name="action_next_page">次へ</string>
+    <string name="page_total"> / %1$s ページ</string>
+    <string name="session_checking">セッション確認中…</string>
 
-    <string name="row_meta">%1$s  再生:%2$s  コメ:%3$s  %4$s  %5$s</string>
-
-    <string name="count_ten_thousand">%1$s万</string>
-    <string name="video_length">%1$d:%2$02d</string>
+    <string name="row_ids">%1$s / %2$s</string>
+    <string name="row_meta">再生回数：%1$s / 投稿日：%2$s / コメ数：%3$s</string>
 
     <string name="action_play_in_app">▶ アプリで再生</string>
     <string name="detail_meta_loading">%1$s  取得中...</string>
     <string name="detail_meta_failed">%1$s  詳細取得失敗: %2$s</string>
-    <string name="detail_meta">%1$s\n再生: %2$s  コメント: %3$s  マイリスト: %4$s\n長さ: %5$s  投稿: %6$s\nタグ: %7$s</string>
+    <string name="detail_fetch_failed_title">動画情報の取得失敗</string>
+    <string name="detail_fetch_failed_message">%1$s の情報を取得できませんでした。\n\n%2$s\n\n削除された動画、非公開の動画、またはログインが必要な動画の可能性があります。</string>
+    <string name="detail_link_failed">リンクを開けませんでした: %1$s</string>
+    <string name="detail_description_label">概要</string>
+    <string name="detail_meta">%1$s\n再生回数：%2$s　コメント数：%3$s　マイリスト数：%4$s\n長さ：%5$s　投稿日：%6$s</string>
+    <string name="detail_tags_prefix">タグ：</string>
 
-    <string name="login_title">ニコニコログイン</string>
-    <string name="login_help">パスワードでのログインは、ニコニコ側の認証 (Cloudflare Turnstile) のためアプリからは行えなくなりました。代わりに、ブラウザでログインしたセッションを取り込みます。\n\n手順:\n1) PCのブラウザで www.nicovideo.jp にログイン\n2) 開発者ツール (F12) → アプリケーション → Cookie で user_session の値をコピー\n3) 下に貼り付けて「取り込む」を押す</string>
-    <string name="hint_user_session">user_session の値 (user_session=... の形でも可)</string>
-    <string name="action_import">取り込む</string>
-    <string name="login_note">※ プレミアム・チャンネル会員限定などの動画の再生や、コメント増量 (過去ログ取得) に必要です。通常の動画はログインなし (ゲスト) で再生できます。セッション情報は端末内 (アプリ専用領域) にのみ保存されます。ログアウトはメイン画面からできます。</string>
-    <string name="login_status_already">ログイン中です（貼り直すとセッションを差し替えます）</string>
-    <string name="login_session_missing">user_session の値が見つかりませんでした</string>
-    <string name="login_verifying">セッションを確認中…</string>
-    <string name="login_success">ログイン成功: %1$s</string>
-    <string name="login_success_nickname_unknown">ログイン成功</string>
-    <string name="login_invalid">セッションが無効でした (HTTP %1$d): %2$s</string>
-    <string name="login_error">エラー: %1$s</string>
-    <string name="toast_logged_in">ログインしました</string>
+    <string name="hint_user_session">user_session の値</string>
 
-    <string name="player_status_preparing">準備中…</string>
     <string name="seek_back_indicator">◀◀ 10秒</string>
     <string name="seek_forward_indicator">10秒 ▶▶</string>
     <string name="seek_back_seconds">◀◀ %1$d秒</string>
     <string name="seek_forward_seconds">%1$d秒 ▶▶</string>
-    <string name="danmaku_on">弾幕ON</string>
-    <string name="danmaku_off">弾幕OFF</string>
-    <string name="comment_boost_default">増量:標準</string>
-    <string name="action_play_file">ファイル再生 (完了後)</string>
-    <string name="action_fullscreen">大画面</string>
-    <string name="action_restore_screen">戻す</string>
+    <string name="player_back">戻る</string>
+    <string name="player_rewind">−10秒</string>
+    <string name="player_forward">+10秒</string>
+    <string name="player_pause">一時停止</string>
+    <string name="player_play">再生</string>
+    <string name="mode_standard">標準</string>
     <string name="player_no_video_id">動画IDがありません</string>
-    <string name="player_error_retrying">プレイヤーエラー (what=%1$d, extra=%2$d)。最低画質で再試行します…</string>
     <string name="player_error">プレイヤーエラー (what=%1$d, extra=%2$d)。%3$s [%4$s]</string>
+    <string name="player_error_dead">このプレイヤーは再生エラーで停止しました。画面を閉じて開き直してください</string>
     <string name="player_error_try_file">「ファイル再生」を試してください</string>
     <string name="player_error_wait_file">ダウンロード完了後に「ファイル再生」を試してください</string>
     <string name="player_ts_exported">診断用に変換済みTSを /sdcard/NicoLegacy_%1$s.ts へ保存しました</string>
@@ -75,14 +72,12 @@
     <string name="player_status_failed">失敗: %1$s</string>
     <string name="player_status_start_failed">起動失敗: %1$s</string>
     <string name="player_status_playing_file">ファイルから再生中: %1$s</string>
-    <string name="status_comment_boost_progress">コメント増量取得中… %1$d件</string>
-    <string name="status_comment_login_required">増量にはログインが必要です（ゲストでは過去ログ不可）。コメント %1$d件を表示</string>
-    <string name="status_comment_count">コメント %1$d件（全 %2$d件中）</string>
 
-    <string name="engine_status_fetching_info">視聴情報を取得中… %1$s</string>
-    <string name="engine_status_playing">「%1$s」 %2$s / %3$s</string>
-    <string name="engine_status_tracks">映像 %1$dx%2$d (profile %3$d) / 音声 %4$s</string>
-    <string name="engine_status_progress">ダウンロード・変換中 %1$d/%2$d セグメント</string>
+    <string name="engine_status_fetching_info">視聴情報を取得中…</string>
+    <string name="engine_status_playing">再生を開始します</string>
+    <string name="player_download_title">変換中</string>
+    <string name="player_download_progress">%1$d / %2$d セグメント</string>
+    <string name="player_download_percent">%1$d%%</string>
     <string name="engine_stream_summary">%1$s / %2$s / 映像 %3$dx%4$d (profile %5$d) / 音声 %6$s / %7$dセグメント</string>
     <string name="engine_audio_none">なし</string>
     <string name="engine_audio_rate">%1$dHz</string>
@@ -101,23 +96,12 @@
     <string name="error_access_rights_parse">access-rights応答を解析できません (HTTP %1$d): %2$s</string>
     <string name="error_master_no_video">master playlistに映像が見つかりません</string>
     <string name="error_media_playlist">media playlistの解析に失敗しました</string>
-    <string name="tls_profile_default">[TLS1.3/1.2]</string>
-    <string name="tls_profile_fallback">[TLS1.2のみ(再試行)]</string>
 
     <string-array name="sort_labels">
-        <item>関連順</item>
-        <item>新着順</item>
         <item>再生数順</item>
+        <item>新着順</item>
         <item>コメント数順</item>
         <item>マイリスト数順</item>
-    </string-array>
-
-    <string-array name="comment_boost_labels">
-        <item>増量:標準</item>
-        <item>増量:+3頁</item>
-        <item>増量:+6頁</item>
-        <item>増量:+10頁</item>
-        <item>増量:最大</item>
     </string-array>
 
 </resources>

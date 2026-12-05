@@ -22,12 +22,6 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
-/**
- * Verifies a TLS chain for the built-in TLS stack: first with the platform
- * trust manager (the 2012-era ICS CA store), and if that fails because the
- * root is newer than the device (Amazon Root CA, ISRG, ...), with a bundled
- * modern root bundle (assets/ca-roots.pem). Hostname is always checked.
- */
 public class AndroidTrust implements GuestHttps.TrustCheck {
     private final Context context;
     private X509TrustManager platform;
@@ -51,7 +45,7 @@ public class AndroidTrust implements GuestHttps.TrustCheck {
     private Set<TrustAnchor> bundled() throws Exception {
         if (bundledAnchors == null) {
             bundledAnchors = new HashSet<>();
-            InputStream in = context.getAssets().open("ca-roots.pem");
+            InputStream in = context.getAssets().open("cacert.pem");
             try {
                 CertificateFactory cf = CertificateFactory.getInstance("X.509");
                 Collection<? extends Certificate> certs = cf.generateCertificates(in);
@@ -74,10 +68,9 @@ public class AndroidTrust implements GuestHttps.TrustCheck {
             platform().checkServerTrusted(chain, auth);
             chainOk = true;
         } catch (Exception e) {
-            platformError = e.toString();
+            platformError = Text.errorName(e);
         }
         if (!chainOk) {
-            // Fallback: validate against the bundled modern roots.
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             List<X509Certificate> list = new ArrayList<>(Arrays.asList(chain));
             CertPath path = cf.generateCertPath(list);
@@ -99,7 +92,7 @@ public class AndroidTrust implements GuestHttps.TrustCheck {
             Collection<List<?>> sans = leaf.getSubjectAlternativeNames();
             if (sans != null) {
                 for (List<?> san : sans) {
-                    if (san.size() >= 2 && Integer.valueOf(2).equals(san.get(0))) { // type 2 = dNSName
+                    if (san.size() >= 2 && Integer.valueOf(2).equals(san.get(0))) {
                         String name = String.valueOf(san.get(1));
                         if (names.length() > 0) names.append(",");
                         names.append(name);

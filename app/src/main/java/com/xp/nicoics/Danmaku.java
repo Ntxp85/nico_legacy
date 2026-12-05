@@ -15,24 +15,12 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Fetches comments from the nvcomment API (the same one the web player uses)
- * and converts them to danmaku items: vpos, text, position (scroll/ue/shita),
- * color and size from the comment commands.
- *
- * The standard request only returns a small sample (e.g. 780 of 5.6M comments
- * on sm9). fetchEx can additionally page backwards through the thread history
- * with additionals {res_from:-1000, when:<epoch>} — the same mechanism the
- * comment-zouryou extension uses for its "show all comments" feature — to
- * display comments the official player never loads. The server rejects that
- * paging for guest thread keys (INVALID_TOKEN), so it needs a login session.
- *
- * The paging implementation is based on comment-zouryou by tanbatu
+/*
+ * The comment paging implementation is based on comment-zouryou by tanbatu
  * (https://github.com/tanbatu/comment-zouryou), MIT License,
  * Copyright (c) 2022 tanbatu. See LICENSE-comment-zouryou.txt.
  */
 public class Danmaku {
-
     public static class Comment {
         public int vposMs;
         public String body;
@@ -51,7 +39,6 @@ public class Danmaku {
         public int totalAvailable; // sum of the threads' commentCount
     }
 
-    /** Hard cap so an old device is not buried in comments. */
     private static final int MAX_COMMENTS = 30000;
 
     private static final Map<String, Integer> COLORS = new HashMap<>();
@@ -68,31 +55,22 @@ public class Danmaku {
         COLORS.put("purple", 0xC000FF);
     }
 
-    public static ArrayList<Comment> fetch(WatchApi.NvInfo nv) throws IOException {
-        return fetchEx(nv, 0, null).list;
-    }
-
-    /**
-     * Standard fetch plus, when pages > 0, up to that many 1000-comment pages
-     * of history per thread (the comment-zouryou mechanism).
-     */
-    public static Result fetchEx(WatchApi.NvInfo nv, int pages, Progress progress) throws IOException {
+    public static Result fetchEx(WatchApi.NvInfo nv, int pages, Progress progress) {
         JSONObject params;
         try {
             params = new JSONObject(nv.paramsJson);
         } catch (Exception ignored) {
-            throw new IOException(Res.get(R.string.error_comment_request));
+            throw new WatchApi.Failure(Res.get(R.string.error_comment_request));
         }
         Result result = new Result();
         ArrayList<Comment> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        // 1) Standard request: all targets at once (what the official player loads).
         JSONObject root = postThreads(nv, nv.threadKey, params, new JSONObject());
         JSONObject data = root.optJSONObject("data");
         JSONArray threads = (data != null) ? data.optJSONArray("threads") : null;
         if (threads == null) {
-            throw new IOException(Res.get(R.string.error_comment_fetch));
+            throw new WatchApi.Failure(Res.get(R.string.error_comment_fetch));
         }
         for (int t = 0; t < threads.length(); t++) {
             JSONObject thread = threads.optJSONObject(t);
@@ -103,7 +81,6 @@ public class Danmaku {
         }
         if (progress != null) progress.onProgress(out.size());
 
-        // 2) History paging per target (needs a login thread key).
         if (pages > 0 && out.size() < MAX_COMMENTS) {
             JSONArray targets = params.optJSONArray("targets");
             String language = params.optString("language", "ja-jp");
@@ -116,7 +93,10 @@ public class Danmaku {
                     if (target == null) continue;
                     long when = System.currentTimeMillis() / 1000L;
                     for (int p = 0; p < pages; p++) {
-                        if (out.size() >= MAX_COMMENTS) { stop = true; break; }
+                        if (out.size() >= MAX_COMMENTS) {
+                            stop = true;
+                            break;
+                        }
                         JSONObject single = new JSONObject();
                         JSONObject additionals = new JSONObject();
                         try {
@@ -146,11 +126,11 @@ public class Danmaku {
                                 String nk = refreshThreadKey(nv.videoId);
                                 if (nk != null) {
                                     threadKey = nk;
-                                    p--; // retry this page with the new key
+                                    p--;
                                     continue;
                                 }
                             }
-                            break; // other errors: keep what we have for this thread
+                            break;
                         }
                         JSONObject pdata = page.optJSONObject("data");
                         JSONArray pthreads = (pdata != null) ? pdata.optJSONArray("threads") : null;
@@ -161,56 +141,63 @@ public class Danmaku {
                         JSONObject first = comments.optJSONObject(0);
                         collect(comments, out, seen);
                         if (progress != null) progress.onProgress(out.size());
-                        if (first == null || first.optInt("no", 0) < 5) break; // thread start
+                        if (first == null || first.optInt("no", 0) < 5) break;
                         long next = postedAtSec(first.optString("postedAt", ""));
                         if (next <= 0) break;
                         when = next;
-                        try { Thread.sleep(250); } catch (InterruptedException ignored) {}
+                        try {
+                            Thread.sleep(250);
+                            } catch (InterruptedException ignored) {;
+                        }
                     }
                 }
             }
         }
 
-        out.sort(new Comparator<Comment>() {
+        Collections.sort(out, new Comparator<Comment>() {
             @Override
             public int compare(Comment a, Comment b) {
-                return Integer.compare(a.vposMs, b.vposMs);
+                if (a.vposMs < b.vposMs) return -1;
+                if (a.vposMs > b.vposMs) return 1;
+                return 0;
             }
         });
         result.list = out;
         return result;
     }
 
-    private static JSONObject postThreads(WatchApi.NvInfo nv, String threadKey, JSONObject params, JSONObject additionals) throws IOException {
+    private static JSONObject postThreads(WatchApi.NvInfo nv, String threadKey, JSONObject params, JSONObject additionals) {
         JSONObject reqBody = new JSONObject();
         try {
             reqBody.put("params", params);
             reqBody.put("threadKey", threadKey);
             reqBody.put("additionals", additionals);
         } catch (Exception ignored) {
-            throw new IOException(Res.get(R.string.error_comment_request));
+            throw new WatchApi.Failure(Res.get(R.string.error_comment_request));
         }
         Map<String, String> h = new HashMap<>();
         h.put("X-Frontend-ID", "6");
         h.put("X-Frontend-Version", "0");
         h.put("Content-Type", "application/json");
-        GuestHttps.Response r = GuestHttps.post(nv.server + "/v1/threads", h,
-                Chars.encode(reqBody.toString(), "UTF-8"));
+        GuestHttps.Response r;
+        try {
+            r = GuestHttps.post(nv.server + "/v1/threads", h, Chars.encode(reqBody.toString(), "UTF-8"));
+        } catch (IOException e) {
+            throw new WatchApi.Failure(Text.errorName(e));
+        }
         try {
             return new JSONObject(r.text());
         } catch (Exception ignored) {
-            throw new IOException(Res.get(R.string.error_comment_parse, r.status));
+            throw new WatchApi.Failure(Res.get(R.string.error_comment_parse, r.status));
         }
     }
 
-    /** New thread key for when the server reports EXPIRED_TOKEN. */
     private static String refreshThreadKey(String videoId) {
         try {
             Map<String, String> h = new HashMap<>();
             h.put("X-Frontend-ID", "6");
             h.put("X-Frontend-Version", "0");
-            GuestHttps.Response r = GuestHttps.get(
-                    "https://nvapi.nicovideo.jp/v1/comment/keys/thread" + "?videoId=" + videoId, h);
+            GuestHttps.Response r = GuestHttps.get("https://nvapi.nicovideo.jp/v1/comment/keys/thread" + "?videoId=" + videoId, h);
             JSONObject root = new JSONObject(r.text());
             JSONObject data = root.optJSONObject("data");
             String key = (data != null) ? data.optString("threadKey", "") : "";
@@ -220,13 +207,12 @@ public class Danmaku {
         }
     }
 
-    /** "2013-02-17T21:16:30+09:00" -> epoch seconds, or -1. */
     private static long postedAtSec(String s) {
         if (s == null || s.length() < 20) return -1;
         String t = s;
         int n = t.length();
         if (n > 3 && t.charAt(n - 3) == ':') {
-            t = t.substring(0, n - 3) + t.substring(n - 2); // +09:00 -> +0900
+            t = t.substring(0, n - 3) + t.substring(n - 2);
         }
         try {
             SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US);
@@ -254,7 +240,6 @@ public class Danmaku {
     }
 
     private static Comment parseComment(JSONObject c) {
-        // NG-score filter (same idea as the official client's filter)
         if (c.optInt("score", 0) <= -10000) return null;
         String body = c.optString("body", "").replace('\n', ' ').trim();
         if (body.isEmpty()) return null;
