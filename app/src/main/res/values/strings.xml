@@ -1,4 +1,107 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">nico legacy</string>
+    <string name="app_name">Nico Legacy</string>
+    <string name="title_detail">動画情報</string>
+    <string name="title_player">再生</string>
+
+    <string name="hint_search">検索語句</string>
+    <string name="hint_video_id">動画 ID（例：sm15630734）</string>
+    <string name="action_search">検索</string>
+    <string name="action_open_id">ID指定</string>
+    <string name="label_tag_exact">タグ完全一致</string>
+    <string name="menu_clear_cache">キャッシュ削除</string>
+    <string name="cache_cleared">キャッシュを削除しました (%1$s)</string>
+    <string name="cache_empty">キャッシュは空です</string>
+    <string name="cache_clear_title">キャッシュ削除</string>
+    <string name="cache_clear_message">変換済みの動画ファイル (%1$s) を削除します。</string>
+    <string name="menu_account">アカウント設定</string>
+    <string name="account_title">アカウント設定</string>
+    <string name="account_logout">放棄</string>
+    <string name="account_close">閉じる</string>
+    <string name="account_save">保存</string>
+    <string name="account_guest_or_login">未入力で保存するとセッションを放棄します</string>
+
+    <string name="status_searching">検索中...</string>
+    <string name="status_fetching_ranking">ランキング取得中...</string>
+    <string name="status_results">%1$s件表示 (全%2$s件)</string>
+    <string name="status_fetch_failed">取得失敗: %1$s</string>
+    <string name="status_fetch_failed_session">取得失敗: %1$s\nセッションが無効の可能性があります</string>
+    <string name="status_parse_failed">解析失敗: %1$s</string>
+    <string name="dialog_warning_title">確認</string>
+    <string name="status_video_id_not_found">動画IDが見つかりません</string>
+    <string name="status_logged_out">セッションを放棄しました</string>
+    <string name="action_prev_page">前へ</string>
+    <string name="action_next_page">次へ</string>
+    <string name="page_total"> / %1$s ページ</string>
+    <string name="session_checking">セッション確認中…</string>
+
+    <string name="row_ids">%1$s / %2$s</string>
+    <string name="row_meta">再生回数：%1$s / 投稿日：%2$s / コメ数：%3$s</string>
+
+    <string name="action_play_in_app">▶ アプリで再生</string>
+    <string name="detail_meta_loading">%1$s  取得中...</string>
+    <string name="detail_meta_failed">%1$s  詳細取得失敗: %2$s</string>
+    <string name="detail_fetch_failed_title">動画情報の取得失敗</string>
+    <string name="detail_fetch_failed_message">%1$s の情報を取得できませんでした。\n\n%2$s\n\n削除された動画、非公開の動画、またはログインが必要な動画の可能性があります。</string>
+    <string name="detail_link_failed">リンクを開けませんでした: %1$s</string>
+    <string name="detail_description_label">概要</string>
+    <string name="detail_meta">%1$s\n再生回数：%2$s　コメント数：%3$s　マイリスト数：%4$s\n長さ：%5$s　投稿日：%6$s</string>
+    <string name="detail_tags_prefix">タグ：</string>
+
+    <string name="hint_user_session">user_session の値</string>
+
+    <string name="seek_back_indicator">◀◀ 10秒</string>
+    <string name="seek_forward_indicator">10秒 ▶▶</string>
+    <string name="seek_back_seconds">◀◀ %1$d秒</string>
+    <string name="seek_forward_seconds">%1$d秒 ▶▶</string>
+    <string name="player_back">戻る</string>
+    <string name="player_rewind">−10秒</string>
+    <string name="player_forward">+10秒</string>
+    <string name="player_pause">一時停止</string>
+    <string name="player_play">再生</string>
+    <string name="mode_standard">標準</string>
+    <string name="player_no_video_id">動画IDがありません</string>
+    <string name="player_error">プレイヤーエラー (what=%1$d, extra=%2$d)。%3$s [%4$s]</string>
+    <string name="player_error_dead">このプレイヤーは再生エラーで停止しました。画面を閉じて開き直してください</string>
+    <string name="player_error_try_file">「ファイル再生」を試してください</string>
+    <string name="player_error_wait_file">ダウンロード完了後に「ファイル再生」を試してください</string>
+    <string name="player_ts_exported">診断用に変換済みTSを /sdcard/NicoLegacy_%1$s.ts へ保存しました</string>
+    <string name="player_status_cached">キャッシュ済みです</string>
+    <string name="player_status_cached_low">キャッシュ済みです (低画質)</string>
+    <string name="player_status_done">ダウンロード完了。このまま続けて再生できます。切り替える場合は「ファイル再生」</string>
+    <string name="player_status_failed">失敗: %1$s</string>
+    <string name="player_status_start_failed">起動失敗: %1$s</string>
+    <string name="player_status_playing_file">ファイルから再生中: %1$s</string>
+
+    <string name="engine_status_fetching_info">視聴情報を取得中…</string>
+    <string name="engine_status_playing">再生を開始します</string>
+    <string name="player_download_title">変換中</string>
+    <string name="player_download_progress">%1$d / %2$d セグメント</string>
+    <string name="player_download_percent">%1$d%%</string>
+    <string name="engine_stream_summary">%1$s / %2$s / 映像 %3$dx%4$d (profile %5$d) / 音声 %6$s / %7$dセグメント</string>
+    <string name="engine_audio_none">なし</string>
+    <string name="engine_audio_rate">%1$dHz</string>
+
+    <string name="error_cancelled">キャンセルされました</string>
+    <string name="error_key_length">鍵の長さが不正です: %1$d</string>
+    <string name="error_decrypt_failed">セグメント復号に失敗: %1$s</string>
+    <string name="error_comment_request">コメント要求の生成に失敗しました</string>
+    <string name="error_comment_fetch">コメントが取得できませんでした</string>
+    <string name="error_comment_parse">コメント応答を解析できません (HTTP %1$d)</string>
+    <string name="error_watch_parse">watch API応答を解析できません (HTTP %1$d)</string>
+    <string name="error_watch_login_required">この動画はログインが必要です (%1$s)。メイン画面からログインしてください</string>
+    <string name="error_watch_api">watch APIエラー: %1$s %2$s (HTTP %3$d)</string>
+    <string name="error_watch_no_media">再生用メディア情報がありません (ログインが必要な動画の可能性があります)</string>
+    <string name="error_watch_no_tracks">利用可能な映像/音声がありません (ログインが必要な動画の可能性があります)</string>
+    <string name="error_access_rights_parse">access-rights応答を解析できません (HTTP %1$d): %2$s</string>
+    <string name="error_master_no_video">master playlistに映像が見つかりません</string>
+    <string name="error_media_playlist">media playlistの解析に失敗しました</string>
+
+    <string-array name="sort_labels">
+        <item>再生数順</item>
+        <item>新着順</item>
+        <item>コメント数順</item>
+        <item>マイリスト数順</item>
+    </string-array>
+
 </resources>

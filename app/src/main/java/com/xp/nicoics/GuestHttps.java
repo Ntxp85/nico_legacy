@@ -30,49 +30,34 @@ import java.util.Map;
 import java.util.Vector;
 import java.util.zip.GZIPInputStream;
 
-/**
- * Minimal HTTPS client for the nicovideo guest/login APIs on Android 4.0.4.
- * The platform TLS stack tops out at TLS 1.0 and nicovideo rejects that, so
- * this runs a pure-Java BouncyCastle TLS stack over a plain socket:
- * TLS 1.2 (and 1.3 where the server allows) with SNI, ECDHE + AES-GCM /
- * ChaCha20 suites, full certificate verification (platform CA store first,
- * bundled modern roots as fallback), a cookie jar, POST and redirects.
- */
 public class GuestHttps {
-
     public static class Response {
         public int status;
         public byte[] body = new byte[0];
         public Map<String, List<String>> headers = new LinkedHashMap<String, List<String>>();
-        public String text() throws IOException {
-            return new String(body, "UTF-8");
+        public String text() {
+            return Chars.decode(body, "UTF-8");
         }
         public String header(String name) {
             List<String> v = headers.get(name.toLowerCase(Locale.US));
-            return (v == null || v.isEmpty()) ? null : v.get(0);
+            return (v == null || v.size() == 0) ? null : v.get(0);
         }
     }
 
-    /** Which TLS profile the last successful request used (for the UI). */
-    public static String lastAttemptInfo = "";
 
-    /** Certificate verification hook, implemented by AndroidTrust. */
     public interface TrustCheck {
         void check(X509Certificate[] chain, String host) throws Exception;
     }
 
     public static TrustCheck trustCheck;
 
-    /** Hostname matching for certificate names: exact, or a single-label
-     *  wildcard (*.example.jp matches a.example.jp but not a.b.example.jp
-     *  and not example.jp). Pure function, unit-tested in PipeTest. */
     public static boolean hostnameMatches(String pattern, String host) {
         if (pattern == null || host == null) return false;
         String p = pattern.toLowerCase(Locale.US);
         String h = host.toLowerCase(Locale.US);
         if (p.equals(h)) return true;
         if (p.startsWith("*.")) {
-            String suffix = p.substring(1); // ".example.jp"
+            String suffix = p.substring(1);
             if (!h.endsWith(suffix)) return false;
             String prefix = h.substring(0, h.length() - suffix.length());
             return prefix.length() > 0 && prefix.indexOf('.') < 0;
@@ -80,11 +65,15 @@ public class GuestHttps {
         return false;
     }
 
-    // ---- cookie jar (single store, sent to *.nicovideo.jp hosts) ----
     private static final Map<String, String> COOKIES = new LinkedHashMap<String, String>();
 
     public static synchronized boolean hasCookie(String name) {
         return COOKIES.containsKey(name);
+    }
+
+    public static synchronized String getCookie(String name) {
+        String v = COOKIES.get(name);
+        return (v != null) ? v : "";
     }
 
     public static synchronized void setCookie(String name, String value) {
@@ -134,7 +123,7 @@ public class GuestHttps {
     }
 
     private static synchronized String cookieHeader() {
-        if (COOKIES.isEmpty()) return null;
+        if (COOKIES.size() == 0) return null;
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, String> e : COOKIES.entrySet()) {
             if (sb.length() > 0) sb.append("; ");
@@ -143,13 +132,10 @@ public class GuestHttps {
         return sb.toString();
     }
 
-    // ---- public API ----
-
     public static Response get(String url, Map<String, String> headers) throws IOException {
         return request("GET", url, headers, null);
     }
 
-    /** Legacy overload used by Net for the guest APIs (custom User-Agent). */
     public static Response get(String url, String userAgent) throws IOException {
         Map<String, String> h = new HashMap<String, String>();
         h.put("User-Agent", userAgent);
@@ -167,30 +153,22 @@ public class GuestHttps {
     }
 
     public static String getString(String url) throws IOException {
-        return new String(getBytes(url), "UTF-8");
+        return Chars.decode(getBytes(url), "UTF-8");
     }
 
     public static Response request(String method, String url, Map<String, String> headers, byte[] body) throws IOException {
         try {
-            Response r = attempt(method, url, headers, body, false);
-            lastAttemptInfo = "[TLS1.3/1.2]";
-            return r;
+            return attempt(method, url, headers, body, false);
         } catch (IOException first) {
-            // Retry once with a TLS 1.2-only ClientHello on a fresh socket.
             try {
-                Response r = attempt(method, url, headers, body, true);
-                lastAttemptInfo = "[TLS1.2のみ(再試行)]";
-                return r;
+                return attempt(method, url, headers, body, true);
             } catch (IOException second) {
                 throw new IOException(first.getMessage() + " [: " + second.getMessage() + "]");
             }
         }
     }
 
-    // ---- one full HTTP exchange (with redirects), one TLS profile ----
-
-    private static Response attempt(String method, String url, Map<String, String> headers, byte[] body,
-                                    boolean tls12Only) throws IOException {
+    private static Response attempt(String method, String url, Map<String, String> headers, byte[] body, boolean tls12Only) throws IOException {
         String curMethod = method;
         byte[] curBody = body;
         String curUrl = url;
@@ -217,8 +195,7 @@ public class GuestHttps {
         throw new IOException("too many redirects");
     }
 
-    private static Response exchange(String method, String url, Map<String, String> headers, byte[] body,
-                                     boolean tls12Only) throws IOException {
+    private static Response exchange(String method, String url, Map<String, String> headers, byte[] body, boolean tls12Only) throws IOException {
         URI uri = URI.create(url);
         if (!"https".equalsIgnoreCase(uri.getScheme())) {
             throw new IOException("not https: " + url);
@@ -241,7 +218,7 @@ public class GuestHttps {
             sb.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
             sb.append("Host: ").append(host).append("\r\n");
             if (headers == null || !headers.containsKey("User-Agent")) {
-                sb.append("User-Agent: ").append(Net.UA_BROWSER).append("\r\n");
+                sb.append("User-Agent: ").append(Constants.USER_AGENT).append("\r\n");
             }
             sb.append("Accept: */*\r\n");
             sb.append("Accept-Encoding: gzip\r\n");
@@ -265,30 +242,14 @@ public class GuestHttps {
             Response r = readResponse(in);
             return r;
         } finally {
-            try { socket.close(); } catch (IOException ignored) {}
+            try {
+                socket.close();
+                } catch (IOException ignored) {;
+            }
         }
     }
 
-    /** Test hook (PipeTest): run one GET over an already-connected pipe. */
-    public static Response exchange(InputStream rawIn, OutputStream rawOut, String host, String path,
-                             String ua) throws IOException {
-        return exchange(rawIn, rawOut, host, path, ua, false);
-    }
-
-    public static Response exchange(InputStream rawIn, OutputStream rawOut, String host, String path,
-                             String ua, boolean tls12Only) throws IOException {
-        TlsClientProtocol protocol = new TlsClientProtocol(rawIn, rawOut);
-        protocol.connect(new NicoTlsClient(host, tls12Only));
-        OutputStream out = protocol.getOutputStream();
-        String req = "GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nUser-Agent: " + ua
-                + "\r\nAccept: */*\r\nConnection: close\r\n\r\n";
-        out.write(req.getBytes("ISO-8859-1"));
-        out.flush();
-        return readResponse(protocol.getInputStream());
-    }
-
     private static Response readResponse(InputStream in) throws IOException {
-        // Status line
         String statusLine = readLine(in);
         if (statusLine == null) throw new IOException("empty response");
         String[] parts = statusLine.split(" ", 3);
@@ -303,12 +264,14 @@ public class GuestHttps {
                 String name = line.substring(0, colon).trim().toLowerCase(Locale.US);
                 String value = line.substring(colon + 1).trim();
                 List<String> list = r.headers.get(name);
-                if (list == null) { list = new ArrayList<String>(); r.headers.put(name, list); }
+                if (list == null) {
+                    list = new ArrayList<>();
+                    r.headers.put(name, list);
+                }
                 list.add(value);
             }
         }
 
-        // Read the framed body first (dechunk), then decode content-encoding.
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         String te = r.header("transfer-encoding");
         String cl = r.header("content-length");
@@ -320,14 +283,14 @@ public class GuestHttps {
                 if (semi >= 0) sizeLine = sizeLine.substring(0, semi);
                 int size;
                 try { size = Integer.parseInt(sizeLine.trim(), 16); }
-                catch (NumberFormatException e) { break; }
+                catch (NumberFormatException ignored) { break; }
                 if (size == 0) {
                     String t;
-                    while ((t = readLine(in)) != null && t.length() > 0) { /* trailer */ }
+                    while ((t = readLine(in)) != null && t.length() > 0) { }
                     break;
                 }
                 copyExactly(in, buf, size);
-                readLine(in); // trailing CRLF
+                readLine(in);
             }
         } else if (cl != null) {
             copyExactly(in, buf, Integer.parseInt(cl.trim()));
@@ -371,10 +334,8 @@ public class GuestHttps {
             if (c != '\r') buf.write(c);
         }
         if (!any && buf.size() == 0) return null;
-        return new String(buf.toByteArray(), "ISO-8859-1");
+        return Chars.decode(buf.toByteArray(), "ISO-8859-1");
     }
-
-    // ---- TLS client ----
 
     private static class NicoTlsClient extends DefaultTlsClient {
         private final String host;
@@ -393,15 +354,12 @@ public class GuestHttps {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public Vector getSNIServerNames() {
             Vector names = new Vector();
-            try {
-                names.addElement(new ServerName((short) 0, host.getBytes("ASCII")));
-            } catch (IOException ignored) {}
+            names.addElement(new ServerName((short) 0, Chars.encode(host, "US-ASCII")));
             return names;
         }
 
         @Override
         public int[] getSupportedCipherSuites() {
-            // ECDHE + AES-GCM first, ChaCha20 next, CBC-SHA256 as fallback.
             return new int[]{
                     0xC02B, 0xC02F, // ECDHE-ECDSA/RSA-AES128-GCM
                     0xC02C, 0xC030, // ECDHE-ECDSA/RSA-AES256-GCM
@@ -425,8 +383,7 @@ public class GuestHttps {
                         CertificateFactory cf = CertificateFactory.getInstance("X.509");
                         X509Certificate[] chain = new X509Certificate[bcChain.length];
                         for (int i = 0; i < bcChain.length; i++) {
-                            chain[i] = (X509Certificate) cf.generateCertificate(
-                                    new ByteArrayInputStream(bcChain[i].getEncoded()));
+                            chain[i] = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(bcChain[i].getEncoded()));
                         }
                         trustCheck.check(chain, host);
                     } catch (IOException e) {

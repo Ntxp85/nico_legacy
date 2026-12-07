@@ -10,18 +10,29 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Resolves a video id to playable domand HLS tracks using the watch API
- * (v3_guest without login, v3 with a user_session cookie), following the
- * same flow the web player / yt-dlp use:
- *   GET  www.nicovideo.jp/api/watch/v3[_guest]/<id>
- *   POST nvapi.nicovideo.jp/v1/watch/<id>/access-rights/hls  -> contentUrl
- *   GET  master playlist -> per-quality media playlists
- */
 public class WatchApi {
-
-    public static class LoginRequired extends IOException {
+    public static class LoginRequired extends RuntimeException {
         public LoginRequired(String msg) { super(msg); }
+    }
+
+    public static class Failure extends RuntimeException {
+        public Failure(String message) { super(message); }
+    }
+
+    private static GuestHttps.Response get(String url, Map<String, String> headers) {
+        try {
+            return GuestHttps.get(url, headers);
+        } catch (IOException e) {
+            throw new Failure(Text.errorName(e));
+        }
+    }
+
+    private static GuestHttps.Response post(String url, Map<String, String> headers, byte[] body) {
+        try {
+            return GuestHttps.post(url, headers, body);
+        } catch (IOException e) {
+            throw new Failure(Text.errorName(e));
+        }
     }
 
     public static class Track {
@@ -29,7 +40,7 @@ public class WatchApi {
         public String initUrl;
         public String keyUrl;
         public byte[] keyIv; // may be null -> use media sequence
-        public List<String> segments = new ArrayList<String>();
+        public List<String> segments = new ArrayList<>();
     }
 
     public static class PlayInfo {
@@ -38,9 +49,9 @@ public class WatchApi {
         public Track audio;
         public String videoId;
         public String audioId;
+        public int durationMs;
     }
 
-    /** Comment (nvComment) parameters from the watch API, for danmaku. */
     public static class NvInfo {
         public String server;
         public String paramsJson;
@@ -48,17 +59,21 @@ public class WatchApi {
         public String videoId;
     }
 
-    /** Lightweight watch-API call that only extracts the nvComment info. */
-    public static NvInfo fetchNvComment(String videoId) throws IOException {
+    public static NvInfo fetchNvComment(String videoId) {
         boolean loggedIn = GuestHttps.hasCookie("user_session");
         String path = loggedIn ? "v3" : "v3_guest";
         String url = "https://www.nicovideo.jp/api/watch/" + path + "/" + videoId
                 + "?actionTrackId=AAAAAAAAAA_" + System.currentTimeMillis();
-        GuestHttps.Response r = GuestHttps.get(url, frontendHeaders());
+        GuestHttps.Response r;
+        try {
+            r = GuestHttps.get(url, frontendHeaders());
+        } catch (IOException e) {
+            throw new Failure(Text.errorName(e));
+        }
         JSONObject data;
         try {
             data = new JSONObject(r.text()).optJSONObject("data");
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return null;
         }
         if (data == null) return null;
@@ -75,6 +90,23 @@ public class WatchApi {
         return info;
     }
 
+    public static String fetchDescription(String videoId) {
+        try {
+            boolean loggedIn = GuestHttps.hasCookie("user_session");
+            String path = loggedIn ? "v3" : "v3_guest";
+            String url = "https://www.nicovideo.jp/api/watch/" + path + "/" + videoId
+                    + "?actionTrackId=AAAAAAAAAA_" + System.currentTimeMillis();
+            GuestHttps.Response r = get(url, frontendHeaders());
+            JSONObject data = new JSONObject(r.text()).optJSONObject("data");
+            JSONObject video = (data != null) ? data.optJSONObject("video") : null;
+            if (video == null) return null;
+            String desc = video.optString("description", "");
+            return desc.length() == 0 ? null : desc;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private static Map<String, String> frontendHeaders() {
         Map<String, String> h = new HashMap<String, String>();
         h.put("X-Frontend-ID", "6");
@@ -82,11 +114,40 @@ public class WatchApi {
         return h;
     }
 
-    public static PlayInfo resolve(String videoId) throws IOException {
+    public static boolean isPaidOnly(String videoId) {
+        return videoId != null && videoId.startsWith("so");
+    }
+
+    private static Boolean premiumCache;
+
+    public static boolean isPremium() {
+        if (premiumCache != null) return premiumCache.booleanValue();
+        boolean premium = false;
+        if (GuestHttps.hasCookie("user_session")) {
+            try {
+                String url = "https://www.nicovideo.jp/api/watch/v3/"
+                        + Constants.SESSION_CHECK_VIDEO_ID
+                        + "?actionTrackId=AAAAAAAAAA_" + System.currentTimeMillis();
+                GuestHttps.Response r = get(url, frontendHeaders());
+                JSONObject data = new JSONObject(r.text()).optJSONObject("data");
+                JSONObject viewer = (data != null) ? data.optJSONObject("viewer") : null;
+                premium = (viewer != null) && viewer.optBoolean("isPremium", false);
+            } catch (Throwable ignored) {
+                premium = false;
+            }
+        }
+        premiumCache = Boolean.valueOf(premium);
+        return premium;
+    }
+
+    public static void forgetPremium() {
+        premiumCache = null;
+    }
+
+    public static PlayInfo resolve(String videoId) {
         return resolve(videoId, false);
     }
 
-    /** Height token of a track id ("video-h264-360p-low" -> 360), or -1. */
     private static int heightOf(String id) {
         int best = -1;
         for (int i = 0; i < id.length(); i++) {
@@ -114,12 +175,6 @@ public class WatchApi {
         return v;
     }
 
-    /**
-     * Video preference for old hardware: 360p first, then 480p/240p, and only
-     * then the heavy rungs (540p < 720p < 1080p). At equal height the plain
-     * variant beats "-low", which beats "-lowest". forceLowest inverts this:
-     * the smallest stream available wins.
-     */
     private static int videoScore(String id, boolean forceLowest) {
         int h = heightOf(id);
         boolean lowest = id.contains("lowest");
@@ -149,18 +204,18 @@ public class WatchApi {
         return forceLowest ? -kbps : kbps;
     }
 
-    public static PlayInfo resolve(String videoId, boolean forceLowest) throws IOException {
+    public static PlayInfo resolve(String videoId, boolean forceLowest) {
         boolean loggedIn = GuestHttps.hasCookie("user_session");
         String path = loggedIn ? "v3" : "v3_guest";
         String url = "https://www.nicovideo.jp/api/watch/" + path + "/" + videoId
                 + "?actionTrackId=AAAAAAAAAA_" + System.currentTimeMillis();
-        GuestHttps.Response r = GuestHttps.get(url, frontendHeaders());
+        GuestHttps.Response r = get(url, frontendHeaders());
         String body = r.text();
         JSONObject root;
         try {
             root = new JSONObject(body);
-        } catch (Exception e) {
-            throw new IOException("watch API応答を解析できません (HTTP " + r.status + ")");
+        } catch (Exception ignored) {
+            throw new Failure(Res.get(R.string.error_watch_parse, r.status));
         }
         JSONObject meta = root.optJSONObject("meta");
         int status = (meta != null) ? meta.optInt("status", 0) : 0;
@@ -170,14 +225,14 @@ public class WatchApi {
             String errorCode = (meta != null) ? meta.optString("errorCode", "") : "";
             if ("PREMIUM_ONLY".equals(reason) || "CHANNEL_MEMBER_ONLY".equals(reason)
                     || "PPV_VIDEO".equals(reason) || "HARMFUL_VIDEO".equals(reason)) {
-                throw new LoginRequired("この動画はログインが必要です (" + reason + ")。メイン画面からログインしてください");
+                throw new LoginRequired(Res.get(R.string.error_watch_login_required, reason));
             }
-            throw new IOException("watch APIエラー: " + errorCode + " " + reason + " (HTTP " + r.status + ")");
+            throw new Failure(Res.get(R.string.error_watch_api, errorCode, reason, r.status));
         }
 
         JSONObject mediaObj = data.optJSONObject("media");
         JSONObject domand = (mediaObj != null) ? mediaObj.optJSONObject("domand") : null;
-        if (domand == null) throw new LoginRequired("再生用メディア情報がありません (ログインが必要な動画の可能性があります)");
+        if (domand == null) throw new LoginRequired(Res.get(R.string.error_watch_no_media));
 
         JSONArray videos = domand.optJSONArray("videos");
         JSONArray audios = domand.optJSONArray("audios");
@@ -195,7 +250,10 @@ public class WatchApi {
                 String id = v.optString("id", "");
                 videoIds.add(id);
                 int score = videoScore(id, forceLowest);
-                if (score > bestVideoScore) { bestVideoScore = score; chosenVideo = id; }
+                if (score > bestVideoScore) {
+                    bestVideoScore = score;
+                    chosenVideo = id;
+                }
             }
         }
         int bestAudioScore = Integer.MIN_VALUE;
@@ -206,14 +264,16 @@ public class WatchApi {
                 String id = a.optString("id", "");
                 audioIds.add(id);
                 int score = audioScore(id, forceLowest);
-                if (score > bestAudioScore) { bestAudioScore = score; chosenAudio = id; }
+                if (score > bestAudioScore) {
+                    bestAudioScore = score;
+                    chosenAudio = id;
+                }
             }
         }
         if (chosenVideo == null || chosenAudio == null || accessKey.length() == 0) {
-            throw new LoginRequired("利用可能な映像/音声がありません (ログインが必要な動画の可能性があります)");
+            throw new LoginRequired(Res.get(R.string.error_watch_no_tracks));
         }
 
-        // access-rights: request all available combos, like the web player does
         StringBuilder outputs = new StringBuilder("[");
         boolean first = true;
         for (String v : videoIds) {
@@ -229,19 +289,18 @@ public class WatchApi {
         h.put("X-Request-With", "https://www.nicovideo.jp");
         h.put("Content-Type", "application/json");
         String arUrl = "https://nvapi.nicovideo.jp/v1/watch/" + videoId + "/access-rights/hls?actionTrackId="
-                + java.net.URLEncoder.encode(trackId, "UTF-8");
-        GuestHttps.Response ar = GuestHttps.post(arUrl, h, ("{\"outputs\":" + outputs + "}").getBytes("UTF-8"));
+                + Chars.encodeUrl(trackId);
+        GuestHttps.Response ar = post(arUrl, h, Chars.encode("{\"outputs\":" + outputs + "}", "UTF-8"));
         String contentUrl;
         try {
             contentUrl = new JSONObject(ar.text()).getJSONObject("data").getString("contentUrl");
-        } catch (Exception e) {
-            throw new IOException("access-rights応答を解析できません (HTTP " + ar.status + "): " + abbrev(ar.text()));
+        } catch (Exception ignored) {
+            throw new Failure(Res.get(R.string.error_access_rights_parse, ar.status, abbrev(ar.text())));
         }
 
-        // master playlist
-        Map<String, String> ref = new HashMap<String, String>();
+        Map<String, String> ref = new HashMap<>();
         ref.put("Referer", "https://www.nicovideo.jp/");
-        GuestHttps.Response master = GuestHttps.get(contentUrl, ref);
+        GuestHttps.Response master = get(contentUrl, ref);
         String masterText = master.text();
         String audioPlaylistUrl = null;
         String[] lines = masterText.split("\n");
@@ -252,11 +311,6 @@ public class WatchApi {
                 audioPlaylistUrl = extractAttr(line, "URI");
             }
         }
-        // Variant selection. The URI normally ends with "/<videoId>.m3u8"; match
-        // that exactly (substring matching confuses "360p" with "360p-lowest",
-        // and the old first-variant fallback could pick the heaviest stream in
-        // the ladder, which old hardware decoders reject). Fallbacks, in order:
-        // closest RESOLUTION height, then lowest BANDWIDTH.
         String videoPlaylistUrl = null;
         {
             String exact = null, exactAudio = null, byRes = null, byBw = null, firstUrl = null;
@@ -282,17 +336,23 @@ public class WatchApi {
                 int resH = resHeightOf(line);
                 if (targetH > 0 && resH > 0) {
                     int diff = Math.abs(resH - targetH) + (resH > targetH ? 500 : 0);
-                    if (diff < byResDiff) { byResDiff = diff; byRes = u; }
+                    if (diff < byResDiff) {
+                        byResDiff = diff;
+                        byRes = u;
+                    }
                 }
                 long bw = bandwidthOf(line);
-                if (bw > 0 && bw < bwMin) { bwMin = bw; byBw = u; }
+                if (bw > 0 && bw < bwMin) {
+                    bwMin = bw;
+                    byBw = u;
+                }
             }
             videoPlaylistUrl = (exactAudio != null) ? exactAudio
                     : (exact != null) ? exact
                     : (byRes != null) ? byRes
                     : (byBw != null) ? byBw : firstUrl;
         }
-        if (videoPlaylistUrl == null) throw new IOException("master playlistに映像が見つかりません");
+        if (videoPlaylistUrl == null) throw new Failure(Res.get(R.string.error_master_no_video));
         videoPlaylistUrl = resolveUri(contentUrl, videoPlaylistUrl);
         if (audioPlaylistUrl != null) audioPlaylistUrl = resolveUri(contentUrl, audioPlaylistUrl);
 
@@ -301,13 +361,14 @@ public class WatchApi {
         info.audioId = chosenAudio;
         JSONObject vObj = data.optJSONObject("video");
         info.title = (vObj != null) ? vObj.optString("title", videoId) : videoId;
+        info.durationMs = (vObj != null) ? vObj.optInt("duration", 0) * 1000 : 0;
         info.video = fetchTrack(videoPlaylistUrl);
         info.audio = (audioPlaylistUrl != null) ? fetchTrack(audioPlaylistUrl) : null;
         return info;
     }
 
-    private static Track fetchTrack(String playlistUrl) throws IOException {
-        GuestHttps.Response r = GuestHttps.get(playlistUrl, (Map<String, String>) null);
+    private static Track fetchTrack(String playlistUrl) {
+        GuestHttps.Response r = get(playlistUrl, (Map<String, String>) null);
         String text = r.text();
         Track t = new Track();
         t.playlistUrl = playlistUrl;
@@ -328,11 +389,12 @@ public class WatchApi {
                 t.segments.add(resolveUri(playlistUrl, line));
             }
         }
-        if (t.initUrl == null || t.segments.isEmpty()) throw new IOException("media playlistの解析に失敗しました");
+        if (t.initUrl == null || t.segments.size() == 0) {
+            throw new Failure(Res.get(R.string.error_media_playlist));
+        }
         return t;
     }
 
-    /** BANDWIDTH= of a STREAM-INF line (not AVERAGE-BANDWIDTH=), or -1. */
     private static long bandwidthOf(String line) {
         int i = line.indexOf("BANDWIDTH=");
         while (i >= 0) {
@@ -342,7 +404,7 @@ public class WatchApi {
                 while (e < line.length() && Character.isDigit(line.charAt(e))) e++;
                 try {
                     return Long.parseLong(line.substring(s, e));
-                } catch (Exception ex) {
+                } catch (Exception ignored) {
                     return -1;
                 }
             }
@@ -351,7 +413,6 @@ public class WatchApi {
         return -1;
     }
 
-    /** Height from RESOLUTION=WxH of a STREAM-INF line, or -1. */
     private static int resHeightOf(String line) {
         String res = extractAttr(line, "RESOLUTION");
         if (res == null) return -1;
@@ -359,7 +420,7 @@ public class WatchApi {
         if (x < 0) return -1;
         try {
             return Integer.parseInt(res.substring(x + 1).trim());
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             return -1;
         }
     }
@@ -368,7 +429,6 @@ public class WatchApi {
         String key = name + "=\"";
         int i = line.indexOf(key);
         if (i < 0) {
-            // unquoted (IV=0x...)
             String k2 = name + "=";
             int j = line.indexOf(k2);
             if (j < 0) return null;

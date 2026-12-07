@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <dimen name="space_2">2dp</dimen>
+    <dimen name="space_4">4dp</dimen>
+    <dimen name="space_6">6dp</dimen>
+    <dimen name="space_8">8dp</dimen>
+    <dimen name="space_10">10dp</dimen>
+    <dimen name="space_12">12dp</dimen>
+    <dimen name="space_16">16dp</dimen>
+    <dimen name="space_20">20dp</dimen>
+    <dimen name="space_24">24dp</dimen>
+    <dimen name="main_top_inset">20dp</dimen>
+
+    <dimen name="detail_thumb_height">180dp</dimen>
+
+    <dimen name="row_thumb_width">128dp</dimen>
+    <dimen name="row_thumb_height">72dp</dimen>
+
+    <dimen name="page_input_min_width">56dp</dimen>
+
+    <dimen name="text_tiny">11sp</dimen>
+    <dimen name="text_small">12sp</dimen>
+    <dimen name="text_body">13sp</dimen>
+    <dimen name="text_row_title">15sp</dimen>
+    <dimen name="text_title">17sp</dimen>
+    <dimen name="text_large">18sp</dimen>
+</resources>

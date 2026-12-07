@@ -6,24 +6,17 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Minimal CMAF (fragmented MP4) -> MPEG-TS transmuxer for the domand HLS
- * segments: parses the init segment (moov) for codec config, parses each
- * media segment's moof for sample tables, and writes an MPEG-TS stream
- * (H.264 Annex B + AAC ADTS) that Android 4.0's MediaPlayer can play.
- * Pure Java, no native code, API 15 safe.
- */
 public class TsMuxer {
+    public static class FormatError extends RuntimeException {
+        public FormatError(String message) { super(message); }
+    }
 
-    // ---------- parsed init info ----------
     public static class TrackInfo {
         public boolean video;
         public int timescale = 1;
-        // video
         public byte[] sps, pps;
         public int nalLengthSize = 4;
         public int width, height, profile; // parsed from SPS (0 when unknown)
-        // audio
         public int aacObjectType = 2; // AAC LC
         public int aacSampleRateIndex = 4;
         public int aacChannels = 2;
@@ -31,10 +24,10 @@ public class TsMuxer {
     }
 
     public static class Sample {
-        public long dts;       // track timescale units
+        public long dts; // track timescale units
         public long cto;
         public int size;
-        public int offset;     // absolute offset of sample data inside the segment byte[]
+        public int offset; // absolute offset of sample data inside the segment byte[]
         public boolean key;
     }
 
@@ -42,7 +35,6 @@ public class TsMuxer {
         public List<Sample> samples = new ArrayList<Sample>();
     }
 
-    // ---------- byte helpers ----------
     static int u8(byte[] b, int o) { return b[o] & 0xFF; }
     static int u16(byte[] b, int o) { return ((b[o] & 0xFF) << 8) | (b[o + 1] & 0xFF); }
     static long u32(byte[] b, int o) {
@@ -50,12 +42,7 @@ public class TsMuxer {
     }
     static long u64(byte[] b, int o) { return (u32(b, o) << 32) | u32(b, o + 4); }
     static String type(byte[] b, int o) {
-        // String(byte[],int,int,String) is API 1; the Charset overload is API 9+.
-        try {
-            return new String(b, o, 4, "US-ASCII");
-        } catch (java.io.UnsupportedEncodingException e) {
-            return new String(b, o, 4);
-        }
+        return Chars.decode(b, o, 4, "US-ASCII");
     }
     static int boxHeader(byte[] b, int off) { return (u32(b, off) == 1) ? 16 : 8; }
     static long boxSize(byte[] b, int off, int limit) {
@@ -64,7 +51,6 @@ public class TsMuxer {
         if (s == 0) return limit - off;
         return s;
     }
-    /** Find a direct child box of the given type within [start,end). Returns offset or -1. */
     static int findChild(byte[] b, int start, int end, String wanted) {
         int off = start;
         while (off + 8 <= end) {
@@ -75,7 +61,6 @@ public class TsMuxer {
         }
         return -1;
     }
-    /** Find a box by path (e.g. moov/trak/mdia) from the top level. Returns offset or -1. */
     static int findPath(byte[] b, String... path) {
         int start = 0, end = b.length, off = -1;
         for (String p : path) {
@@ -91,12 +76,11 @@ public class TsMuxer {
 
     private static final int[] AAC_RATES = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350};
 
-    /** Parse an init segment (ftyp+moov) into TrackInfo. */
-    public static TrackInfo parseInit(byte[] init, boolean video) throws IOException {
+    public static TrackInfo parseInit(byte[] init, boolean video) {
         TrackInfo t = new TrackInfo();
         t.video = video;
         int mdhd = findPath(init, "moov", "trak", "mdia", "mdhd");
-        if (mdhd < 0) throw new IOException("mdhd not found");
+        if (mdhd < 0) throw new FormatError("mdhd not found");
         int c = mdhd + boxHeader(init, mdhd);
         int version = u8(init, c);
         if (version == 1) t.timescale = (int) u32(init, c + 4 + 16);
@@ -104,17 +88,17 @@ public class TsMuxer {
         if (t.timescale <= 0) t.timescale = video ? 90000 : 44100;
 
         int stsd = findPath(init, "moov", "trak", "mdia", "minf", "stbl", "stsd");
-        if (stsd < 0) throw new IOException("stsd not found");
+        if (stsd < 0) throw new FormatError("stsd not found");
         int sc = stsd + boxHeader(init, stsd);
         int entry = sc + 8; // version/flags(4) + entry_count(4)
         String codec = type(init, entry + 4);
         if (video) {
             if (!"avc1".equals(codec) && !"avc3".equals(codec))
-                throw new IOException("unexpected video codec: " + codec);
+                throw new FormatError("unexpected video codec: " + codec);
             int childStart = entry + 8 + 78; // avc1 sample-entry body is 78 bytes
             int entryEnd = entry + (int) boxSize(init, entry, init.length);
             int avcc = findChild(init, childStart, entryEnd, "avcC");
-            if (avcc < 0) throw new IOException("avcC not found");
+            if (avcc < 0) throw new FormatError("avcC not found");
             int a = avcc + boxHeader(init, avcc);
             t.nalLengthSize = (u8(init, a + 4) & 0x03) + 1;
             int p = a + 5;
@@ -131,36 +115,51 @@ public class TsMuxer {
                 t.pps = new byte[len];
                 System.arraycopy(init, p, t.pps, 0, len);
             }
-            if (t.sps == null || t.pps == null) throw new IOException("SPS/PPS missing");
+            if (t.sps == null || t.pps == null) throw new FormatError("SPS/PPS missing");
             parseSps(t.sps, t);
         } else {
             int childStart = entry + 8 + 28; // mp4a sample-entry body (version 0)
             int entryEnd = entry + (int) boxSize(init, entry, init.length);
             int esds = findChild(init, childStart, entryEnd, "esds");
-            if (esds < 0) throw new IOException("esds not found");
+            if (esds < 0) throw new FormatError("esds not found");
             parseEsds(init, esds + boxHeader(init, esds) + 4, entryEnd, t);
         }
         return t;
     }
 
-    // ---------- minimal SPS parser (profile / dimensions, for diagnostics) ----------
     private static class BitReader {
         private final byte[] d;
         private int p;
         BitReader(byte[] d) { this.d = d; }
-        int bit() { int v = (d[p >> 3] >> (7 - (p & 7))) & 1; p++; return v; }
-        int bits(int n) { int v = 0; for (int i = 0; i < n; i++) v = (v << 1) | bit(); return v; }
+        int bit() {
+            int v = (d[p >> 3] >> (7 - (p & 7))) & 1;
+            p++;
+            return v;
+        }
+        int bits(int n) {
+            int v = 0;
+            for (int i = 0;
+            i < n;
+            i++) v = (v << 1) | bit();
+            return v;
+        }
         int ue() {
             int z = 0;
-            while (bit() == 0) { z++; if (z > 30) return 0; }
+            while (bit() == 0) {
+                z++;
+                if (z > 30) return 0;
+            }
             return (1 << z) - 1 + bits(z);
         }
-        int se() { int v = ue(); return (v % 2 == 1) ? (v + 1) / 2 : -(v / 2); }
+        int se() {
+            int v = ue();
+            return (v % 2 == 1) ? (v + 1) / 2 : -(v / 2);
+        }
     }
 
     private static void parseSps(byte[] sps, TrackInfo t) {
         try {
-            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
             for (int i = 1; i < sps.length; i++) {
                 if (i + 2 < sps.length && sps[i] == 0 && sps[i + 1] == 0 && sps[i + 2] == 3) {
                     o.write(0); o.write(0); i += 2;
@@ -193,7 +192,12 @@ public class TsMuxer {
             r.ue(); // log2_max_frame_num
             int poc = r.ue();
             if (poc == 0) r.ue();
-            else if (poc == 1) { r.bit(); r.se(); r.se(); r.ue(); }
+            else if (poc == 1) {
+                r.bit();
+                r.se();
+                r.se();
+                r.ue();
+            }
             r.ue(); // num_ref_frames
             r.bit();
             int wmb = r.ue() + 1;
@@ -203,18 +207,19 @@ public class TsMuxer {
             r.bit();
             int crop = r.bit();
             int cl = 0, cr = 0, ct = 0, cb = 0;
-            if (crop != 0) { cl = r.ue(); cr = r.ue(); ct = r.ue(); cb = r.ue(); }
+            if (crop != 0) {
+                cl = r.ue();
+                cr = r.ue();
+                ct = r.ue();
+                cb = r.ue();
+            }
             t.width = wmb * 16 - (cl + cr) * 2;
             t.height = (2 - frameMbs) * hmap * 16 - (ct + cb) * 2;
         } catch (Exception ignored) {
-            // dimensions stay 0; playback does not depend on them
         }
     }
 
-    /** Scan the esds content for the 0x05 descriptor (AudioSpecificConfig).
-     *  Descriptor lengths are varints (0x80 continuation bytes), e.g. the
-     *  domand packager writes 4-byte lengths: 05 80 80 80 02 <ASC>. */
-    private static void parseEsds(byte[] b, int start, int end, TrackInfo t) throws IOException {
+    private static void parseEsds(byte[] b, int start, int end, TrackInfo t) {
         for (int q = start; q + 4 <= end; q++) {
             if (u8(b, q) != 0x05) continue;
             int len = 0, p = q + 1, nbytes = 0;
@@ -237,17 +242,16 @@ public class TsMuxer {
                 return;
             }
         }
-        throw new IOException("AudioSpecificConfig not found");
+        throw new FormatError("AudioSpecificConfig not found");
     }
 
-    /** Parse a decrypted media segment's moof into a sample table. */
-    public static SegmentSamples parseSegment(byte[] seg) throws IOException {
+    public static SegmentSamples parseSegment(byte[] seg) {
         SegmentSamples out = new SegmentSamples();
         int moof = findChild(seg, 0, seg.length, "moof");
-        if (moof < 0) throw new IOException("moof not found");
+        if (moof < 0) throw new FormatError("moof not found");
         int moofEnd = moof + (int) boxSize(seg, moof, seg.length);
         int traf = findChild(seg, moof + boxHeader(seg, moof), moofEnd, "traf");
-        if (traf < 0) throw new IOException("traf not found");
+        if (traf < 0) throw new FormatError("traf not found");
         int trafEnd = traf + (int) boxSize(seg, traf, seg.length);
         int trafContent = traf + boxHeader(seg, traf);
 
@@ -261,9 +265,18 @@ public class TsMuxer {
             int p = c + 4 + 4; // version/flags + track_ID
             if ((flags & 0x000001) != 0) p += 8;
             if ((flags & 0x000002) != 0) p += 4;
-            if ((flags & 0x000008) != 0) { defaultDuration = u32(seg, p); p += 4; }
-            if ((flags & 0x000010) != 0) { defaultSize = u32(seg, p); p += 4; }
-            if ((flags & 0x000020) != 0) { defaultFlags = u32(seg, p); p += 4; }
+            if ((flags & 0x000008) != 0) {
+                defaultDuration = u32(seg, p);
+                p += 4;
+            }
+            if ((flags & 0x000010) != 0) {
+                defaultSize = u32(seg, p);
+                p += 4;
+            }
+            if ((flags & 0x000020) != 0) {
+                defaultFlags = u32(seg, p);
+                p += 4;
+            }
         }
         int tfdt = findChild(seg, trafContent, trafEnd, "tfdt");
         if (tfdt >= 0) {
@@ -283,8 +296,14 @@ public class TsMuxer {
             int p = c + 8;
             long dataOffset = 0;
             long firstSampleFlags = -1;
-            if ((flags & 0x000001) != 0) { dataOffset = (int) u32(seg, p); p += 4; }
-            if ((flags & 0x000004) != 0) { firstSampleFlags = u32(seg, p); p += 4; }
+            if ((flags & 0x000001) != 0) {
+                dataOffset = (int) u32(seg, p);
+                p += 4;
+            }
+            if ((flags & 0x000004) != 0) {
+                firstSampleFlags = u32(seg, p);
+                p += 4;
+            }
             boolean hasDur = (flags & 0x000100) != 0;
             boolean hasSize = (flags & 0x000200) != 0;
             boolean hasFlags = (flags & 0x000400) != 0;
@@ -292,10 +311,22 @@ public class TsMuxer {
             long sampleDataPos = moof + dataOffset; // default-base-is-moof
             for (int i = 0; i < sampleCount; i++) {
                 long dur = defaultDuration, size = defaultSize, sflags = defaultFlags, cto = 0;
-                if (hasDur) { dur = u32(seg, p); p += 4; }
-                if (hasSize) { size = u32(seg, p); p += 4; }
-                if (hasFlags) { sflags = u32(seg, p); p += 4; }
-                if (hasCto) { cto = (version == 1) ? (int) u32(seg, p) : u32(seg, p); p += 4; }
+                if (hasDur) {
+                    dur = u32(seg, p);
+                    p += 4;
+                }
+                if (hasSize) {
+                    size = u32(seg, p);
+                    p += 4;
+                }
+                if (hasFlags) {
+                    sflags = u32(seg, p);
+                    p += 4;
+                }
+                if (hasCto) {
+                    cto = (version == 1) ? (int) u32(seg, p) : u32(seg, p);
+                    p += 4;
+                }
                 if (i == 0 && firstSampleFlags >= 0) sflags = firstSampleFlags;
                 Sample s = new Sample();
                 s.dts = runningDts;
@@ -309,11 +340,9 @@ public class TsMuxer {
             }
             trunOff = trun + (int) boxSize(seg, trun, seg.length);
         }
-        if (out.samples.isEmpty()) throw new IOException("no samples in segment");
+        if (out.samples.isEmpty()) throw new FormatError("no samples in segment");
         return out;
     }
-
-    // ---------- TS writer ----------
 
     private static final int PID_PAT = 0x0000;
     private static final int PID_PMT = 0x1000;
@@ -324,6 +353,7 @@ public class TsMuxer {
     private final TrackInfo videoInfo, audioInfo;
     private final int[] continuity = new int[8192];
     private long videoBaseDts = -1, audioBaseDts = -1;
+    private long lastVideoDts90 = -1;
 
     public TsMuxer(OutputStream out, TrackInfo videoInfo, TrackInfo audioInfo) {
         this.out = out;
@@ -345,8 +375,7 @@ public class TsMuxer {
         return crc;
     }
 
-    /** Packetize one complete PES onto pid. First packet may carry PCR (video). */
-    private void writePes(int pid, byte[] pes, boolean withPcr, long pcrBase) throws IOException {
+    private void writePes(int pid, byte[] pes, boolean withPcr, long pcrBase) {
         int off = 0;
         boolean first = true;
         while (true) {
@@ -361,9 +390,18 @@ public class TsMuxer {
                 afl = pcr ? 7 : 0;
             } else {
                 take = remaining;
-                if (pcr) { adaptation = true; afl = 183 - take; }
-                else if (take == 184) { adaptation = false; afl = 0; }
-                else { adaptation = true; afl = 183 - take; }
+                if (pcr) {
+                    adaptation = true;
+                    afl = 183 - take;
+                }
+                else if (take == 184) {
+                    adaptation = false;
+                    afl = 0;
+                }
+                else {
+                    adaptation = true;
+                    afl = 183 - take;
+                }
             }
             byte[] pkt = new byte[188];
             pkt[0] = 0x47;
@@ -392,7 +430,11 @@ public class TsMuxer {
                 System.arraycopy(pes, off, pkt, pos, take);
                 off += take;
             }
-            out.write(pkt);
+            try {
+                out.write(pkt);
+            } catch (IOException e) {
+                throw new FormatError(Text.errorName(e));
+            }
             first = false;
             if (last) break;
         }
@@ -416,8 +458,7 @@ public class TsMuxer {
         return r;
     }
 
-    public void writeTables() throws IOException {
-        // PAT: section_length = 9 (after-length fixed fields + one program entry) + 4 (CRC) = 13
+    public void writeTables() {
         ByteArrayOutputStream patBody = new ByteArrayOutputStream();
         patBody.write(0x00); // table id
         int patSectionLen = 13;
@@ -430,7 +471,6 @@ public class TsMuxer {
         patBody.write(0xE0 | ((PID_PMT >> 8) & 0x1F)); patBody.write(PID_PMT & 0xFF);
         writePes(PID_PAT, concat(new byte[]{0x00}, buildSection(patBody.toByteArray())), false, 0);
 
-        // PMT: after-length bytes: prog#(2)+ver(1)+sec(1)+last(1)+pcr(2)+proginfo(2)=9, streams 5+5=10, CRC 4 -> 23
         ByteArrayOutputStream pmtBody = new ByteArrayOutputStream();
         pmtBody.write(0x02);
         int pmtSectionLen = 23;
@@ -471,7 +511,10 @@ public class TsMuxer {
         o.write(0x80);
         o.write(hasDts ? 0xC0 : 0x80);
         o.write(hasDts ? 10 : 5);
-        if (hasDts) { writePts(o, 3, pts); writePts(o, 1, dts); }
+        if (hasDts) {
+            writePts(o, 3, pts);
+            writePts(o, 1, dts);
+        }
         else writePts(o, 2, pts);
         o.write(payload, 0, payload.length);
         return o.toByteArray();
@@ -481,16 +524,21 @@ public class TsMuxer {
         return ((units - baseUnits) * 90000L) / timescale + 9000L; // +0.1s so first PTS > 0
     }
 
-    public void writeVideoSample(byte[] seg, Sample s) throws IOException {
+    public void writeVideoSample(byte[] seg, Sample s) {
         if (videoBaseDts < 0) videoBaseDts = s.dts;
         long dts90 = to90k(s.dts, videoBaseDts, videoInfo.timescale);
         long pts90 = to90k(s.dts + s.cto, videoBaseDts, videoInfo.timescale);
+        if (dts90 <= lastVideoDts90) dts90 = lastVideoDts90 + 1;
+        if (pts90 < dts90) pts90 = dts90;
+        lastVideoDts90 = dts90;
         ByteArrayOutputStream payload = new ByteArrayOutputStream();
         if (s.key) {
-            payload.write(new byte[]{0, 0, 0, 1, 0x09, (byte) 0xF0}); // AUD
-            payload.write(new byte[]{0, 0, 0, 1});
+            byte[] aud = new byte[]{0, 0, 0, 1, 0x09, (byte) 0xF0};
+            byte[] sep = new byte[]{0, 0, 0, 1};
+            payload.write(aud, 0, aud.length);
+            payload.write(sep, 0, sep.length);
             payload.write(videoInfo.sps, 0, videoInfo.sps.length);
-            payload.write(new byte[]{0, 0, 0, 1});
+            payload.write(sep, 0, sep.length);
             payload.write(videoInfo.pps, 0, videoInfo.pps.length);
         }
         int p = s.offset;
@@ -500,7 +548,8 @@ public class TsMuxer {
             for (int i = 0; i < videoInfo.nalLengthSize; i++) nalLen = (nalLen << 8) | (seg[p + i] & 0xFF);
             p += videoInfo.nalLengthSize;
             if (nalLen <= 0 || p + nalLen > end) break;
-            payload.write(new byte[]{0, 0, 0, 1});
+            byte[] start = new byte[]{0, 0, 0, 1};
+            payload.write(start, 0, start.length);
             payload.write(seg, p, (int) nalLen);
             p += (int) nalLen;
         }
@@ -508,7 +557,7 @@ public class TsMuxer {
         writePes(PID_VIDEO, pes, true, dts90);
     }
 
-    public void writeAudioSample(byte[] seg, Sample s) throws IOException {
+    public void writeAudioSample(byte[] seg, Sample s) {
         if (audioBaseDts < 0) audioBaseDts = s.dts;
         long pts90 = to90k(s.dts, audioBaseDts, audioInfo.timescale);
         int frameLen = 7 + s.size;
@@ -525,11 +574,10 @@ public class TsMuxer {
         writePes(PID_AUDIO, pes, false, 0);
     }
 
-    /** Write one segment pair (video + audio), interleaved by DTS. Either side may be null. */
-    public void writeSegmentPair(byte[] vSeg, SegmentSamples vSamples, byte[] aSeg, SegmentSamples aSamples) throws IOException {
+    public void writeSegmentPair(byte[] vSeg, SegmentSamples vSamples, byte[] aSeg, SegmentSamples aSamples) {
         writeTables();
-        List<Sample> vs = (vSamples != null) ? vSamples.samples : new ArrayList<Sample>();
-        List<Sample> as = (aSamples != null) ? aSamples.samples : new ArrayList<Sample>();
+        List<Sample> vs = (vSamples != null) ? vSamples.samples : new ArrayList<>();
+        List<Sample> as = (aSamples != null) ? aSamples.samples : new ArrayList<>();
         int vi = 0, ai = 0;
         while (vi < vs.size() || ai < as.size()) {
             boolean takeVideo;
@@ -543,6 +591,10 @@ public class TsMuxer {
             if (takeVideo) writeVideoSample(vSeg, vs.get(vi++));
             else writeAudioSample(aSeg, as.get(ai++));
         }
-        out.flush();
+        try {
+            out.flush();
+        } catch (IOException e) {
+            throw new FormatError(Text.errorName(e));
+        }
     }
 }
