@@ -40,7 +40,7 @@ public class GuestHttps {
         }
         public String header(String name) {
             List<String> v = headers.get(name.toLowerCase(Locale.US));
-            return (v == null || v.isEmpty()) ? null : v.get(0);
+            return (v == null || v.size() == 0) ? null : v.get(0);
         }
     }
 
@@ -60,7 +60,7 @@ public class GuestHttps {
             String suffix = p.substring(1);
             if (!h.endsWith(suffix)) return false;
             String prefix = h.substring(0, h.length() - suffix.length());
-            return !prefix.isEmpty() && prefix.indexOf('.') < 0;
+            return prefix.length() > 0 && prefix.indexOf('.') < 0;
         }
         return false;
     }
@@ -77,7 +77,7 @@ public class GuestHttps {
     }
 
     public static synchronized void setCookie(String name, String value) {
-        if (value == null || value.isEmpty()) COOKIES.remove(name);
+        if (value == null || value.length() == 0) COOKIES.remove(name);
         else COOKIES.put(name, value);
     }
 
@@ -116,14 +116,14 @@ public class GuestHttps {
             if (eq > 0) {
                 String name = first.substring(0, eq).trim();
                 String value = first.substring(eq + 1).trim();
-                if (value.isEmpty() || "deleted".equals(value)) COOKIES.remove(name);
+                if (value.length() == 0 || "deleted".equals(value)) COOKIES.remove(name);
                 else COOKIES.put(name, value);
             }
         }
     }
 
     private static synchronized String cookieHeader() {
-        if (COOKIES.isEmpty()) return null;
+        if (COOKIES.size() == 0) return null;
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, String> e : COOKIES.entrySet()) {
             if (sb.length() > 0) sb.append("; ");
@@ -202,7 +202,7 @@ public class GuestHttps {
         }
         String host = uri.getHost();
         int port = uri.getPort() > 0 ? uri.getPort() : 443;
-        String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
+        String path = uri.getRawPath() == null || uri.getRawPath().length() == 0 ? "/" : uri.getRawPath();
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
 
         Socket socket = new Socket();
@@ -258,7 +258,7 @@ public class GuestHttps {
         r.status = Integer.parseInt(parts[1]);
 
         String line;
-        while ((line = readLine(in)) != null && !line.isEmpty()) {
+        while ((line = readLine(in)) != null && line.length() > 0) {
             int colon = line.indexOf(':');
             if (colon > 0) {
                 String name = line.substring(0, colon).trim().toLowerCase(Locale.US);
@@ -286,7 +286,7 @@ public class GuestHttps {
                 catch (NumberFormatException ignored) { break; }
                 if (size == 0) {
                     String t;
-                    while ((t = readLine(in)) != null && !t.isEmpty()) { }
+                    while ((t = readLine(in)) != null && t.length() > 0) { }
                     break;
                 }
                 copyExactly(in, buf, size);

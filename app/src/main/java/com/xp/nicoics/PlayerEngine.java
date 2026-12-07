@@ -35,6 +35,7 @@ public class PlayerEngine {
     private volatile boolean finished = false;
     private volatile boolean failed = false;
     public volatile String streamSummary = "";
+    public volatile int durationMs = 0;
     private Thread thread;
     private final File cacheDir;
 
@@ -92,6 +93,7 @@ public class PlayerEngine {
 
             listener.onStatus(Res.get(R.string.engine_status_fetching_info));
             WatchApi.PlayInfo info = WatchApi.resolve(videoId, lowMode);
+            if (info.durationMs > 0) durationMs = info.durationMs;
             listener.onStatus(Res.get(R.string.engine_status_playing));
 
             byte[] vKey = fetchKey(info.video);

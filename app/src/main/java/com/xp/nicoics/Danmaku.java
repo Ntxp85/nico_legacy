@@ -201,7 +201,7 @@ public class Danmaku {
             JSONObject root = new JSONObject(r.text());
             JSONObject data = root.optJSONObject("data");
             String key = (data != null) ? data.optString("threadKey", "") : "";
-            return (!key.isEmpty()) ? key : null;
+            return (key.length() > 0) ? key : null;
         } catch (Exception ignored) {
             return null;
         }
@@ -228,7 +228,7 @@ public class Danmaku {
             JSONObject c = comments.optJSONObject(i);
             if (c == null) continue;
             String id = c.optString("id", "");
-            String key = (!id.isEmpty()) ? id
+            String key = (id.length() > 0) ? id
                     : ("n" + c.optInt("no", 0) + ":" + c.optInt("vposMs", 0));
             if (!seen.add(key)) continue;
             Comment dc = parseComment(c);
@@ -242,7 +242,7 @@ public class Danmaku {
     private static Comment parseComment(JSONObject c) {
         if (c.optInt("score", 0) <= -10000) return null;
         String body = c.optString("body", "").replace('\n', ' ').trim();
-        if (body.isEmpty()) return null;
+        if (body.length() == 0) return null;
         if (body.length() > 100) body = body.substring(0, 100);
         Comment dc = new Comment();
         dc.vposMs = c.optInt("vposMs", 0);

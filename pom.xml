@@ -12,7 +12,7 @@
   <packaging>jar</packaging>
 
   <name>${project.artifactId}</name>
-  <description>Unofficial niconico client for Android 3.0+</description>
+  <description>Unofficial niconico client for Android 2.2+</description>
 
   <repositories>
     <repository>
@@ -28,7 +28,7 @@
   </repositories>
 
   <properties>
-    <android.minSdk>11</android.minSdk>
+    <android.minSdk>8</android.minSdk>
     <android.targetSdk>15</android.targetSdk>
 
     <!-- versionCode -->

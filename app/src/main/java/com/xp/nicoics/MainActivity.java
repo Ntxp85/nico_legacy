@@ -586,6 +586,6 @@ public class MainActivity extends Activity {
                     if (thumbUrl.equals(iv.getTag())) iv.setImageBitmap(b);
                 }
             }
-        }.executeOnExecutor(AsyncTask.SERIAL_EXECUTOR);
+        }.execute();
     }
 }

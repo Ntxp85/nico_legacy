@@ -49,6 +49,7 @@ public class WatchApi {
         public Track audio;
         public String videoId;
         public String audioId;
+        public int durationMs;
     }
 
     public static class NvInfo {
@@ -85,7 +86,7 @@ public class WatchApi {
         info.threadKey = nv.optString("threadKey", "");
         JSONObject params = nv.optJSONObject("params");
         info.paramsJson = (params != null) ? params.toString() : null;
-        if (info.threadKey.isEmpty() || info.paramsJson == null) return null;
+        if (info.threadKey.length() == 0 || info.paramsJson == null) return null;
         return info;
     }
 
@@ -269,7 +270,7 @@ public class WatchApi {
                 }
             }
         }
-        if (chosenVideo == null || chosenAudio == null || accessKey.isEmpty()) {
+        if (chosenVideo == null || chosenAudio == null || accessKey.length() == 0) {
             throw new LoginRequired(Res.get(R.string.error_watch_no_tracks));
         }
 
@@ -322,7 +323,7 @@ public class WatchApi {
                 String u = null;
                 for (int j = i + 1; j < lines.length; j++) {
                     String t = lines[j].trim();
-                    if (t.isEmpty()) continue;
+                    if (t.length() == 0) continue;
                     u = t;
                     break;
                 }
@@ -360,6 +361,7 @@ public class WatchApi {
         info.audioId = chosenAudio;
         JSONObject vObj = data.optJSONObject("video");
         info.title = (vObj != null) ? vObj.optString("title", videoId) : videoId;
+        info.durationMs = (vObj != null) ? vObj.optInt("duration", 0) * 1000 : 0;
         info.video = fetchTrack(videoPlaylistUrl);
         info.audio = (audioPlaylistUrl != null) ? fetchTrack(audioPlaylistUrl) : null;
         return info;
@@ -383,11 +385,11 @@ public class WatchApi {
                         t.keyIv[i] = (byte) Integer.parseInt(iv.substring(2 + i * 2, 4 + i * 2), 16);
                     }
                 }
-            } else if (!line.isEmpty() && !line.startsWith("#")) {
+            } else if (line.length() > 0 && !line.startsWith("#")) {
                 t.segments.add(resolveUri(playlistUrl, line));
             }
         }
-        if (t.initUrl == null || t.segments.isEmpty()) {
+        if (t.initUrl == null || t.segments.size() == 0) {
             throw new Failure(Res.get(R.string.error_media_playlist));
         }
         return t;

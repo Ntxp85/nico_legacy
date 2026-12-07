@@ -105,6 +105,9 @@ public class PlayerActivity extends Activity {
                 } catch (Throwable ignored) {
                 }
             }
+            if (cachedDurationMs <= 0 && engine != null && engine.durationMs > 0) {
+                cachedDurationMs = engine.durationMs;
+            }
             int dur = cachedDurationMs;
             if (seekBar != null) {
                 if (dur > 0) {
@@ -597,6 +600,8 @@ public class PlayerActivity extends Activity {
                                 }
                             })
                             .create();
+                    downloadDialog.setCanceledOnTouchOutside(false);
+                    downloadDialog.setCancelable(false);
                     downloadDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
                         @Override public void onDismiss(DialogInterface d) { downloadDialog = null; }
                     });
